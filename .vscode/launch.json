@@ -1,0 +1,52 @@
+{
+    // Use IntelliSense to learn about possible attributes.
+    // Hover to view descriptions of existing attributes.
+    // For more information, visit: https://go.microsoft.com/fwlink/?linkid=830387
+    "version": "0.2.0",
+    "configurations": [
+        {
+            "type": "node",
+            "request": "launch",
+            "name": "Process Paystubs",
+            "program": "${workspaceFolder}/src/index.ts",
+            "args": [
+                "run",
+                "dev",
+                "--",
+                "--directory",
+                "data/paystubs",
+                // "--file",
+                // "Pay Statement.PDF",
+                "--file-pattern",
+                "^(?!.*summary).*\\.pdf$",
+                "--file-pattern-flags",
+                "im",
+                // "--pdf-parser-type",
+                // "pdf-parse",
+                // "pdfjs",
+                // "--pay-data-parser-type",
+                // "position-index",
+                // "regex",
+                "--pay-data-regex-parsing-rules",
+                "src/regex.rules.json",
+                "--verbose"
+            ],
+            "skipFiles": [
+                "<node_internals>/**"
+            ],
+        },
+        {
+            "type": "node",
+            "request": "launch",
+            "name": "Launch Program",
+            "skipFiles": [
+                "<node_internals>/**"
+            ],
+            "program": "${file}",
+            "preLaunchTask": "tsc: build - tsconfig.json",
+            "outFiles": [
+                "${workspaceFolder}/dist/**/*.js"
+            ]
+        },
+    ]
+}

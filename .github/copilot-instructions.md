@@ -1,0 +1,148 @@
+# Paystub Parser - AI Coding Agent Instructions
+
+## Project Overview
+A TypeScript CLI tool for parsing PDF paystubs from a specific employer ("Classy") and extracting structured financial data. The project is in early development stage with specifications defined but core implementation pending.
+
+## Architecture & Structure
+
+### Current State
+- **Single-file implementation**: `src/index.ts` currently contains only a placeholder
+- **Planned modular structure** (from `SPEC.md`):
+  - `parser/`: PDF extraction and text parsing logic
+  - `types/`: TypeScript interfaces for paystub data
+  - `output/`: JSON/CSV formatters
+  - `utils/`: File operations and logging
+
+### Data Flow (Planned)
+1. CLI accepts directory + optional file/pattern filters
+2. PDF text extraction → structured text
+3. Regex-based or position-index parsing → typed data structures
+4. Validation of extracted fields
+5. Output as JSON (default) or CSV
+
+## Key Domain Knowledge
+
+### Real-World Data Characteristics
+- 140+ historical paystubs from 2020-2025 available for testing
+- Multiple file types: regular statements, bonuses, adjustments, summaries
+- One JPG file exists alongside PDFs (test edge case handling)
+
+## CLI Interface (from SPEC.md)
+
+### Required vs Optional Parameters
+```bash
+--directory, -d <path>              # REQUIRED: Directory with PDFs
+--file <filename>                   # Optional: Single file (overrides --file-pattern)
+--file-pattern <regex>              # Optional: Filter by filename regex
+--file-pattern-flags <flags>        # Optional: Regex flags (i, m, g)
+--pay-data-regex-parsing-rules <path>  # Optional: Custom parsing rules JSON
+--format, -f <type>                 # Optional: json|csv (default: json)
+--output, -o <path>                 # Optional: Output file path
+--verbose, -v                       # Optional: Verbose logging
+--continue                          # Optional: Continue on errors
+```
+
+### Example Invocations (from SPEC.md)
+```bash
+# Process all PDFs in directory
+npm run dev -- --directory data/paystubs
+
+# Single file
+npm run dev -- --directory data/paystubs --file "20250703 - Classy - Pay Statement - 20250623 - 20250628.PDF"
+
+# Exclude summaries (critical pattern)
+npm run dev -- -d data/paystubs --file-pattern "^(?!.*summary).*\.pdf$" --file-pattern-flags im
+```
+
+## Development Workflow
+
+### Running the Project
+- **Development**: `npm run dev` (uses `tsx` for direct TypeScript execution)
+- **Build**: `npm run build` (TypeScript compilation to `dist/`)
+- **Production**: `npm start` (runs compiled JavaScript)
+
+### Debugging
+- VS Code launch config exists: "Process Paystubs" configuration
+- Pre-configured with test file: `20250703 - Classy - Pay Statement - 20250623 - 20250628.PDF`
+- References non-existent `src/regex.rules.json` file (to be created)
+
+### TypeScript Configuration
+- Target: ES2022, CommonJS modules
+- Strict mode enabled
+- Output: `dist/` directory
+- Source: `src/` directory
+
+## Implementation Priorities (from SPEC.md)
+
+### Phase 1: CLI Foundation
+- Implement `commander` for argument parsing
+- File path resolution and glob pattern support
+- Validate directory/file existence
+- Output formatters (JSON/CSV writers)
+
+### Phase 2: Core Parser
+- Choose PDF library: `pdf-parse` (specified in SPEC.md)
+- Extract text from PDFs
+- Implement parsing strategy (regex-based or position-index)
+- Define TypeScript types in `types/paystub.ts`
+
+### Phase 3: Data Extraction Requirements
+Extract these fields (from `REQUIREMENTS.md`):
+- Employee: name, ID, department
+- Pay period: start/end dates, pay date
+- Earnings: regular pay, overtime, bonuses, gross pay
+- Deductions: federal tax, state tax, 401k, insurance (with type + description)
+- Net pay
+- Year-to-date totals
+
+### Phase 4: Error Handling
+- Validation rules: employee name required, positive gross pay, net pay ≤ gross pay
+- Partial data extraction with warnings
+- Continue-on-error mode for batch processing
+
+## Project Conventions
+
+### File Organization
+- Place type definitions in `src/types/` (not yet created)
+- Separate concerns: PDF extraction, data parsing, validation, output formatting
+- Use utilities in `src/utils/` for cross-cutting concerns
+
+### Error Handling Pattern (from SPEC.md)
+```typescript
+class PaystubParseError extends Error {
+  code: 'INVALID_PDF' | 'MISSING_FIELDS' | 'PARSE_ERROR';
+  filePath: string;
+}
+```
+
+### Testing Strategy
+- Unit tests for parser functions (mock PDF extraction)
+- Test type conversions and validations
+- Integration tests with real paystub samples
+
+## Dependencies
+
+### Production (Planned)
+- `pdf-parse`: PDF text extraction
+- `commander`: CLI argument parsing
+- `zod`: Runtime type validation
+
+### Development (Installed)
+- `typescript`: Type checking
+- `tsx`: TypeScript execution
+- `@types/node`: Node.js types
+- `vitest`: Testing framework (planned)
+
+## Critical Context for AI Agents
+
+1. **The project is specification-rich but implementation-empty**: `REQUIREMENTS.md` and `SPEC.md` are comprehensive; `src/index.ts` is a stub. Start by reviewing specs before implementation.
+
+2. **Real data exists**: Use `data/paystubs/` for testing. Always test with actual files, especially edge cases (BONUS, summary, adjustment files).
+
+3. **Dual parsing modes planned**: The spec mentions both regex-based and position-index parsing. The launch config references `--pay-data-regex-parsing-rules` suggesting regex is the primary approach.
+
+4. **File filtering is non-trivial**: Summary files should typically be excluded. The regex pattern `^(?!.*summary).*\.pdf$` with flags `im` is the standard filter.
+
+5. **Performance targets**: Parse single paystub in <2 seconds; handle 100+ batch efficiently (from REQUIREMENTS.md).
+
+6. **Type safety is paramount**: Project uses strict TypeScript. All monetary values, dates, and fields must be properly typed and validated.
