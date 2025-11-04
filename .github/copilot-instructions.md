@@ -114,6 +114,13 @@ class PaystubParseError extends Error {
   filePath: string;
 }
 ```
+### Validation
+- Use `zod` for runtime type validation (planned dependency)
+- Define schemas for paystub data structures
+- Validate incoming data against schemas
+- Handle validation errors gracefully
+- Log validation errors for debugging
+- Extract validation logic into a separate function/module in order to make code logic easier to maintain
 
 ### Testing Strategy
 - Unit tests for parser functions (mock PDF extraction)
