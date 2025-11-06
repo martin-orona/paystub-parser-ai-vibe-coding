@@ -207,3 +207,75 @@ class PaystubParseError extends Error {
 ### Test Coverage Goal
 - Minimum 80% code coverage
 - 100% coverage for critical parsing logic
+
+## PDF Text Extraction Implementation Details
+
+### Runtime Environment Compatibility
+
+When running under tsx/VS Code debugging, `pdf-parse` may internally resolve a browser build of `pdfjs-dist`, which expects DOM APIs and can cause runtime errors. To ensure stable PDF text extraction across all environments:
+
+1. **Use CommonJS require**: Load `pdf-parse` via `require('pdf-parse')` instead of dynamic `import()` to prefer the Node/CommonJS path
+2. **DOMMatrix stub**: Provide a minimal no-op `DOMMatrix` class when undefined to prevent crashes if a browser-oriented path is accidentally chosen
+
+Implementation in `src/parser.ts`:
+```typescript
+// Provide a minimal DOMMatrix stub for debug environments that pull a browser path
+if (typeof (globalThis as any).DOMMatrix === 'undefined') {
+    (globalThis as any).DOMMatrix = class {
+        constructor(..._args: any[]) {}
+    };
+}
+
+// Load pdf-parse via CommonJS require to prefer its Node path
+const pdfCjs: any = require('pdf-parse');
+const PDFParseCtor = pdfCjs.PDFParse || pdfCjs.default || pdfCjs;
+const parser = new PDFParseCtor(new Uint8Array(dataBuffer));
+```
+
+**Note**: Warnings like `UnknownErrorException: Ensure that the standardFontDataUrl API parameter is provided` are emitted by `pdfjs-dist` and are benign for text extraction purposes.
+
+### Text Item Delimiting
+
+PDF text content consists of many small text items positioned close together. Without delimiters, extraction produces squashed output like "GrossPay1234.56". 
+
+**Solution**: Configure pdf-parse's `itemJoiner` parameter to insert a visible delimiter between each text item:
+
+```typescript
+const textResult = await parser.getText({
+    itemJoiner: ' | ',
+});
+```
+
+This produces: "GrossPay | 1234.56", making individual PDF text elements clearly distinguishable for parsing logic.
+
+- Delimiter: `' | '` (hardcoded in `src/parser.ts`)
+- pdf-parse's `lineEnforce` (enabled by default) still inserts newlines based on vertical spacing
+
+### Horizontal Line Detection
+
+Many paystubs use horizontal rules to visually separate data tables and sections. To make these structural boundaries explicit in extracted text, we detect horizontal lines from PDF drawing operations and insert markers.
+
+**Algorithm**:
+1. For each page, retrieve text content (with positions) and operator list (drawing commands)
+2. Scan operator arguments for patterns matching horizontal line geometry:
+   - 4-argument operations (rectangles) where `height < 5` and `width > 50`
+   - 2-argument operations (line segments) where Y positions match (within 1 pixel) and X span > 50
+3. Sort detected lines by Y position and merge lines within 2 pixels of each other
+4. Insert `[═══ HORIZONTAL LINE ═══]` markers at appropriate vertical positions in text output
+
+**Example output**:
+```
+ | Check Date |   | Voucher Number
+[═══ HORIZONTAL LINE ═══]
+ | July 3, 2025 |   | 88888
+[═══ HORIZONTAL LINE ═══]
+Direct Deposits |   | Type |   | Account |   | Amount
+[═══ HORIZONTAL LINE ═══]
+```
+
+This approach:
+- Avoids hardcoded operator codes (which vary across pdfjs versions)
+- Looks for argument patterns instead, making it more robust
+- Makes table boundaries explicit for regex or position-based parsing logic
+
+**Implementation**: See `extractTextWithHorizontalLineMarkers()`, `detectHorizontalLines()`, and `buildTextWithLineMarkers()` in `src/parser.ts`.

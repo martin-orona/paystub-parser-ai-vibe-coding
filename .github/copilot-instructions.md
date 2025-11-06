@@ -1,5 +1,29 @@
 # Paystub Parser - AI Coding Agent Instructions
 
+## Non‑negotiable guardrails
+
+* Scope discipline:
+  * Do only what the user explicitly asks. Do not add features, files, dependencies, or docs beyond the request.
+  * If you think more work is needed or helpful, ask first; don’t proceed without confirmation.
+* Minimal diffs:
+  * Change as few files/lines as necessary; avoid refactors unless requested.
+  * Don’t reformat or reorganize unrelated code.
+* No side quests:
+  * Don’t create new modules, sample data, or scaffolding unless the user asked for them.
+* Clarify before you code when:
+  * Requirements are ambiguous, or multiple valid approaches exist.
+  * The task would expand scope (new files/deps/config).
+* Progress etiquette:
+  * After completing the requested change, stop. Don’t implement adjacent improvements.
+  * If you hit blockers, summarize options and wait for direction.
+
+Decision checklist (run before any change)
+- [ ] My change is strictly limited to the user’s request.
+- [ ] No new files/dependencies/config created without explicit approval.
+- [ ] Only the minimal necessary lines are edited.
+- [ ] No unrelated refactors, formatting, or docs changes.
+- [ ] Ambiguities were clarified, or I left a concise question instead of assuming.
+
 ## Project Overview
 A TypeScript CLI tool for parsing PDF paystubs from a specific employer ("Classy") and extracting structured financial data. The project is in early development stage with specifications defined but core implementation pending.
 

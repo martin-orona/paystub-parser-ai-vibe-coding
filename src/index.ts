@@ -1,6 +1,7 @@
 import { program } from 'commander';
 import { readdir, stat } from 'fs/promises';
 import { join, basename } from 'path';
+import { parsePaystub, type PaystubData } from './parser';
 
 interface CliArgs {
     directory: string;
@@ -12,12 +13,13 @@ interface CliArgs {
     output?: string;
     verbose: boolean;
     continue: boolean;
+    pdfContentIncludeHorizontalLines?: boolean;
 }
 
 /**
  * Main entry point for the paystub parser CLI
  */
-export async function run(args?: string[]): Promise<void> {
+export async function main(args?: string[]): Promise<void> {
     const options = parseCommandLine(args);
 
     if (options.verbose) {
@@ -71,7 +73,7 @@ async function validateDirectory(directoryPath: string): Promise<void> {
     }
 }
 
-function parseCommandLine(args: string[] | undefined) {
+function parseCommandLine(args: string[] | undefined): CliArgs {
     program
         .name('paystub-parser')
         .description('Parse PDF paystubs and extract structured financial data')
@@ -80,6 +82,7 @@ function parseCommandLine(args: string[] | undefined) {
         .option('--file-pattern <regex>', 'Regex pattern to filter files')
         .option('--file-pattern-flags <flags>', 'Regex flags (e.g., "i", "im")')
         .option('--pay-data-regex-parsing-rules <path>', 'JSON file with regex parsing rules')
+        .option('--pdf-content:include-horizontal-lines', 'Include horizontal line markers in extracted text', false)
         .option('-f, --format <type>', 'Output format (json|csv)', 'json')
         .option('-o, --output <path>', 'Output file path')
         .option('-v, --verbose', 'Verbose logging', false)
@@ -130,7 +133,7 @@ async function getFilesToProcess(options: CliArgs): Promise<string[]> {
 
 // Execute if run directly
 if (require.main === module) {
-    run().catch(error => {
+    main().catch(error => {
         console.error('Fatal error:', error);
         process.exit(1);
     });
