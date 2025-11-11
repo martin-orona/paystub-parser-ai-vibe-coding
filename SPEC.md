@@ -279,3 +279,34 @@ This approach:
 - Makes table boundaries explicit for regex or position-based parsing logic
 
 **Implementation**: See `extractTextWithHorizontalLineMarkers()`, `detectHorizontalLines()`, and `buildTextWithLineMarkers()` in `src/parser.ts`.
+
+### Extraction Modes and Default Semantics
+
+We support three extraction modes to balance fidelity and simplicity:
+
+1) Raw mode (CLI: `--pdf-content:raw-text`)
+  - Uses `parser.getText()` without a custom joiner.
+  - No delimiter, no grouping, no rule detection.
+
+2) Default mode (no special flag)
+  - Uses per-page `getTextContent()` to avoid artifacts seen with `getText()`.
+  - Joins visible items with `" | "` as a delimiter.
+  - Applies boundary cleanup per line (strip leading/trailing delimiters only) and drops whitespace-only runs.
+  - Prevents side-by-side table intermingling via rule-based grouping:
+    - Detects horizontal rules and records their x-ranges; assigns items on a line to the nearest rule above whose x-range contains the item (small x-margin, limited vertical distance).
+    - Items outside any rule range are placed into coarse x-clusters to avoid merging unrelated content.
+    - Emits groups left-to-right; fields within a group are joined with `" | "` and groups are separated by a tab ("\t").
+
+3) Enhanced mode (CLI: `--pdf-content:include-horizontal-lines`)
+  - Retrieves text content and operator lists.
+  - Detects horizontal lines and inserts `[═══ HORIZONTAL LINE ═══]` markers in the output.
+  - Uses column grouping to keep parallel columns/tables distinct.
+
+Rule-based grouping thresholds (subject to tuning):
+- Vertical association window: 60 units below the rule.
+- X-range margin: 4 units.
+- Free-content x-cluster width: 80 units.
+
+Key implementation points:
+- `extractTextWithoutHorizontalLines()` performs default-mode extraction and grouping.
+- `detectHorizontalRulesWithRanges()` infers table widths from rectangles and horizontal line segments.

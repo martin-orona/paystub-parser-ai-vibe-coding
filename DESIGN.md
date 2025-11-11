@@ -1,0 +1,193 @@
+# Paystub Parser Table Extraction Design
+
+## Table Extraction Specification
+
+This parser extracts structured tables from PDF paystubs using the following rules:
+
+### General Table Structure
+- Each table consists of:
+  1. **Header row**: Bold text labels (e.g., 'Earnings', 'Taxes')
+  2. **Header underline**: One or more horizontal lines directly below the header row, spanning the table width
+  3. **Body rows**: All rows between the header underline and the next major horizontal line (footer)
+  4. **Footer/summary underline**: Horizontal line below the last body row, above the summary
+  5. **Summary row**: Bold text row below the footer line (e.g., 'Gross Earnings', 'Taxes')
+
+### Extraction Algorithm
+- Detect header by searching for a band of bold text matching known table labels
+- Find underline rules (horizontal lines) at or just below the header Y position
+- Use the X positions of underline rules to define table column boundaries
+- Body rows are all text rows between the header underline and the next major horizontal rule (footer)
+- The summary row is the first bold row below the footer line, matching the table's first column name
+- Output includes visual separators:
+  - `=` line after the header
+  - `-` line before the summary row
+  - Both lines match the width of the header line
+- An empty line separates each table in the output
+
+### Output Format
+- Each table is output as pipe-delimited columns:
+  - Example:
+    ```
+    Earnings | Rate | Hours | Amount | YTD
+    ======================================
+    ...body rows...
+    --------------------------------------
+    Gross Earnings |  | 80.00 | 8,120.84 | 28,402.92
+    ```
+- All columns are aligned by detected X positions
+- Summary row label is always the first column (e.g., 'Gross Earnings', 'Taxes')
+
+### Table-Specifics
+- **Earnings Table**: Columns = ['Earnings', 'Rate', 'Hours', 'Amount', 'YTD']
+- **Taxes Table**: Columns = ['Taxes', 'Amount', 'YTD']
+- **Deductions Table**: Columns = ['Deductions', 'Amount', 'YTD']
+- **Direct Deposits Table**: Columns = ['Direct Deposits', 'Type', 'Account', 'Amount']
+- Side‑by‑side tables (Earnings vs Deductions) share overlapping Y ranges but are disambiguated by anchoring on the first column label's X position and only selecting header labels on the same row and to the right of that anchor.
+- The algorithm is generic and can be extended to other tables with similar structure
+
+## Implementation Notes
+- Bold text is detected by PDF font name (inferred from header row)
+- Horizontal rules are detected from PDF drawing operators (rectangles with small height, large width)
+- Y-coordinates are bottom-up (PDF standard)
+- The parser is robust to small Y-offsets between header text and underline rules
+- Only rows between header underline and footer are included as body rows (header text is excluded)
+- The summary row is always the first bold row below the footer line
+- Output is suitable for both human inspection and further structured parsing
+ - For side-by-side tables, the header detection collects all occurrences of known labels in a vertical band, selects the topmost occurrence of the first column (anchor), then filters other labels to those within ±2px Y and to the right of the anchor X; this prevents cross-contamination of adjacent tables.
+
+### How table width is derived from the header underline
+
+To support any number of side-by-side tables on the same horizontal band, the table X bounds are determined directly from the header underline rules:
+
+1. Collect horizontal rules whose Y is within 15 units below the detected header band.
+2. Group rules by Y (within 1 unit) to find candidate header-underline rows.
+3. Choose the Y-row with the greatest total horizontal coverage (sum of segment widths).
+4. Sort the rules at that Y by x1 and merge only truly adjacent segments (gap ≤ 3 units) into contiguous spans.
+5. Compute the span that overlaps the header labels’ X range [minX, maxX] to produce the table bounds [tableX1, tableX2]. For rows containing multiple tables, use table-keyword anchors (see below) to isolate the correct span.
+6. Use [tableX1, tableX2] consistently for:
+  - Filtering which text items belong to the table
+  - Searching for the body-end (footer) rule below the body
+  - Finding the bold summary row immediately below the footer
+
+This approach generalizes cleanly to N side-by-side tables. Each table's header labels align to their own underline spans, so the derived X bounds isolate each table without assumptions about how many neighbors exist.
+
+### Generic table discovery (no hardcoded names)
+
+The parser auto-discovers tables without predefining table names or columns by combining structural cues and lightweight semantics:
+
+- Header candidate: a horizontal row of text with underline rules within 15 units below it, and at least two underline segments overlapping the row’s X range.
+- Table width consistency: derive the table’s [X1, X2] from the underline segments that overlap the header text; validate that at least one body row exists 10–50 units below within this X range.
+- Vertical spacing heuristic: prefer rows with more whitespace above than the spacing to the next body row (tables have space around them, tighter spacing within them).
+- Content sanity: reject headers where more than 30% of labels are numeric, and ensure the first column label is non-numeric.
+- Precise Y matching: when collecting header labels, only accept items at the underline Y (±0.5 units) to avoid mixing nearby rows.
+
+#### Side-by-side tables on the same Y
+
+When a single horizontal band contains multiple tables (e.g., Earnings and Deductions), the algorithm prevents accidental merging by:
+
+- Detecting known table anchor keywords when present (e.g., "Earnings", "Deductions", "Taxes", "Direct Deposits").
+- Splitting underline segments by the X position of these anchors; each anchor defines a candidate table span.
+- If only one anchor is present (e.g., "Direct Deposits" on the right while a left band contains data from another table), filter underline rules to those near the anchor’s X (e.g., startX − 50 to startX + 300) instead of taking all rules at that Y band.
+- Using the resulting span to collect only header labels whose X falls inside the table bounds.
+
+These steps respect the fact that there is meaningful horizontal space around tables, which is often greater than the spacing within a table’s columns.
+
+### Summary row detection and labeling
+
+- The footer rule (body end) is detected below the body based on full-width horizontal coverage within the table’s X bounds.
+- The summary row is the first bold row at or below the footer. To disambiguate generic names versus specific labels, the algorithm:
+  - Searches for bold items containing the table’s first-column name (case-insensitive),
+  - Prefers longer matching text (e.g., "Gross Earnings" over "Earnings", "Total Direct Deposits" over "Direct Deposits").
+- The renderer preserves the actual summary label text extracted from the PDF; it no longer overwrites the leftmost cell with a generic table name.
+
+### Header Content Filtering
+
+Paystubs may contain duplicate table structures in the header area (above the main content). For example, Direct Deposits information may appear twice:
+1. In the header section (check stub area)
+2. In the main content area (earnings statement)
+
+To prevent confusion and ensure we extract the correct table, the parser filters out all items above the "Non Negotiable" marker:
+- Search for text items containing "non negotiable" (case-insensitive)
+- If found, set a content boundary at `markerY - 10` units
+- Only process items with Y < contentBoundary (below the marker in PDF coordinates)
+- This ensures tables in the header area are ignored
+
+### Adaptive Body Boundary Handling
+
+Tables have different structures for their last body row and summary row:
+
+1. **Data row at footer Y** (Earnings, Taxes, Deductions):
+   - The last data row (e.g., "SICK", "SS", "Vol Employee Life") is positioned AT the footer rule Y
+   - These items use regular (non-bold) font
+   - Should be included in the body rows
+
+2. **Summary row at footer Y** (Direct Deposits):
+   - The summary row (e.g., "Total Direct Deposits") is positioned AT the footer rule Y
+   - These items use bold font (matching header font)
+   - Should be excluded from body rows and displayed after the footer separator
+
+**Algorithm**: When setting the body bottom boundary:
+- Check if there are bold items (matching header font) at the footer rule Y
+- If bold items present: `bodyBottomY = footerY` (excludes items at footer Y)
+- If no bold items: `bodyBottomY = footerY - 1` (includes items at footer Y)
+
+This adaptive approach correctly handles both table structures without manual per-table configuration.
+
+
+## Metadata section (no underline rules)
+
+Some paystub metadata appears between the check header and the first table without header/footer rule lines. We extract and render this section using font‑style cues and positional grouping rather than underline detection.
+
+What it covers
+- Company name (bold)
+- Employee name (bold)
+- Section title: "Earnings Statement" (bold)
+- A grid of label–value pairs across multiple columns, e.g. "Voucher Number | 91786"
+
+Detection and parsing algorithm
+1) Anchor the content region using the "Non Negotiable - This is not a check" marker.
+  - Find the marker text (case‑insensitive) and set a boundary at markerY − 5.
+  - Ignore all items above this boundary.
+2) Constrain to the metadata band above the first table header (typically ~450 < y < ~513).
+3) Identify bold items (fontName includes the header font, e.g., g_*_f3) to capture:
+  - Company line (e.g., "GoFundMe Inc.")
+  - Employee name (left side bold on the same band)
+  - The literal title "Earnings Statement" (right side)
+4) Group remaining items by Y (row) with a small tolerance (≈3 units) and sort each row by X.
+5) Build label–value pairs left‑to‑right within each row using font weight:
+  - Label: regular font (e.g., f1)
+  - Value: immediately following bold font (e.g., f3)
+  - Produce one pair per adjacent (label, value) duo; multiple pairs may exist per row (multiple columns).
+
+Output format
+- Emit the company and employee name as two lines, then the title, then an underline made of '=' matching the title width.
+- Render each label–value as: "<Label> | <Value>" on its own line.
+- Close the block with a '-' underline matching the title width, then a blank line before tables.
+
+Example (actual output; ordering of pairs may vary by file layout, but each label stays with its value)
+```
+GoFundMe Inc.
+Martin Orona
+Earnings Statement
+==================
+Employee ID | 2606316
+Fed Taxable Income | 8,041.64
+Check Date | August 15, 2025
+Voucher Number | 91786
+Location | 101-NS_39-NS_6
+Fed Filing Status | S+ $120
+Period Beginning | July 27, 2025
+Net Pay | 4,980.96
+Salary | $8,081.54
+State Filing Status | S-0
+Period Ending | August 9, 2025
+Total Hours Worked | 80.00
+------------------
+```
+
+Implementation notes
+- Implemented in `extractMetadataSection(items)` and invoked at the start of page rendering in `extractTextWithoutHorizontalLines()` so it precedes table output.
+- Font family names come from PDF text items; the bold header font for this document family is `g_*_f3` and regular row font is `g_*_f1`.
+- The algorithm is resilient to minor Y jitter and multi‑column layouts because pairs are derived from adjacent label/value items in X order on the same row.
+
+

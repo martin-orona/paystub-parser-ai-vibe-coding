@@ -14,6 +14,7 @@ interface CliArgs {
     verbose: boolean;
     continue: boolean;
     pdfContentIncludeHorizontalLines?: boolean;
+    pdfContentRawText?: boolean;
 }
 
 /**
@@ -44,9 +45,32 @@ export async function main(args?: string[]): Promise<void> {
             filesToProcess.forEach(file => console.log(`  - ${file}`));
         }
 
-        // TODO: Process files (Phase 2 - Core Parser implementation)
-        console.log('Parser implementation pending - files identified for processing:');
-        filesToProcess.forEach(file => console.log(`  ${file}`));
+        // Process each file
+        const results: PaystubData[] = [];
+        for (const filePath of filesToProcess) {
+            try {
+                if (options.verbose) {
+                    console.log(`\nProcessing: ${basename(filePath)}`);
+                }
+
+                const data = await parsePaystub(filePath, { horizontalLines: options.pdfContentIncludeHorizontalLines, rawText: options.pdfContentRawText });
+                results.push(data);
+
+                if (options.verbose) {
+                    console.log(`  ✓ Successfully parsed`);
+                }
+            } catch (error) {
+                const errorMsg = error instanceof Error ? error.message : String(error);
+                console.error(`  ✗ Failed: ${errorMsg}`);
+
+                if (!options.continue) {
+                    throw error;
+                }
+            }
+        }
+
+        // Summary
+        console.log(`\nProcessed ${results.length} of ${filesToProcess.length} file(s)`);
 
     } catch (error) {
         console.error('Error:', error instanceof Error ? error.message : String(error));
@@ -83,13 +107,20 @@ function parseCommandLine(args: string[] | undefined): CliArgs {
         .option('--file-pattern-flags <flags>', 'Regex flags (e.g., "i", "im")')
         .option('--pay-data-regex-parsing-rules <path>', 'JSON file with regex parsing rules')
         .option('--pdf-content:include-horizontal-lines', 'Include horizontal line markers in extracted text', false)
+        .option('--pdf-content:raw-text', 'Use pdf-parse default text extraction (no custom grouping)', false)
         .option('-f, --format <type>', 'Output format (json|csv)', 'json')
         .option('-o, --output <path>', 'Output file path')
         .option('-v, --verbose', 'Verbose logging', false)
         .option('--continue', 'Continue on errors during batch processing', false);
 
     program.parse(args || process.argv);
-    const options = program.opts<CliArgs>();
+    const rawOpts = program.opts<Record<string, any>>();
+    // Normalize commander keys that include ':' into camelCase properties we use in code
+    const options: CliArgs = {
+        ...(rawOpts as any),
+        pdfContentIncludeHorizontalLines: rawOpts['pdfContent:includeHorizontalLines'] ?? rawOpts.pdfContentIncludeHorizontalLines ?? false,
+        pdfContentRawText: rawOpts['pdfContent:rawText'] ?? rawOpts.pdfContentRawText ?? false,
+    } as CliArgs;
     return options;
 }
 
