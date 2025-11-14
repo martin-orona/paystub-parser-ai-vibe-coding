@@ -33,7 +33,7 @@ export function extractMetadataSection(items: any[]): string {
 
     // Extract employee name and "Earnings Statement" (both on same Y level, bold)
     const employeeItem = metadataItems.find(it =>
-        it.fontName?.includes('f3') && it.x < 200 && it.str !== companyItem?.str &&
+        it.fontName?.includes('f3') && it.x < 200 && it.str.trim() && it.str !== companyItem?.str &&
         !/earnings statement/i.test(it.str)
     );
 
@@ -71,18 +71,34 @@ export function extractMetadataSection(items: any[]): string {
         const rowItems = row.items;
 
         // Group consecutive items into label-value pairs
-        for (let i = 0; i < rowItems.length - 1; i++) {
+        for (let i = 0; i < rowItems.length; i++) {
             const curr = rowItems[i];
-            const next = rowItems[i + 1];
 
-            // Check if current is a label (regular font) and next is a value (bold font)
-            // Labels typically have f1, values have f3
+            // Skip empty strings and spaces - they're not meaningful labels
+            if (!curr.str.trim()) {
+                continue;
+            }
+
+            // Check if current is a label (regular font)
             const isLabel = curr.fontName?.includes('f1');
-            const isValue = next.fontName?.includes('f3');
+            if (!isLabel) {
+                continue;
+            }
 
-            if (isLabel && isValue) {
-                pairs.push({ label: curr.str, value: next.str });
-                i++; // Skip the value since we've already paired it
+            // Look for the next non-space, non-empty item which should be the value
+            let valueItem = null;
+            for (let j = i + 1; j < rowItems.length; j++) {
+                if (rowItems[j].str.trim()) {
+                    valueItem = rowItems[j];
+                    break;
+                }
+            }
+
+            // Check if the value is in bold font (f3)
+            const isValue = valueItem && valueItem.fontName?.includes('f3');
+
+            if (isValue && valueItem) {
+                pairs.push({ label: curr.str, value: valueItem.str });
             }
         }
     }
@@ -342,6 +358,19 @@ async function extractTextWithoutHorizontalLines(dataBuffer: Buffer, pdfParse: a
         page.cleanup();
     }
     await parser.destroy?.();
+
+    // Delegate to shared table formatting function
+    return formatPagesWithTables(pages);
+}
+
+/**
+ * Shared table formatting logic that works on structured page data
+ * This allows both live PDF parsing and raw_pdf JSON fixtures to use the same logic
+ */
+function formatPagesWithTables(pages: Array<{ items: Array<{ x: number; y: number; str: string; fontName?: string }>; rules: Array<{ y: number; x1: number; x2: number }> }>): string {
+    type Item = { x: number; y: number; str: string; fontName?: string };
+    type Rule = { y: number; x1: number; x2: number };
+    type Row = { y: number; items: Item[] };
 
     const joiner = ' | ';
     const out: string[] = [];
@@ -845,6 +874,47 @@ async function extractTextWithoutHorizontalLines(dataBuffer: Buffer, pdfParse: a
     }
 
     return out.join('\n');
+}
+
+/**
+ * Process pagesDetailed structure from raw_pdf JSON through table parsing logic
+ * This allows test fixtures to be processed with the same table formatting as live PDFs
+ * @param pagesDetailed - Array of page objects from raw_pdf JSON extraction
+ * @returns Formatted text with tables and metadata
+ */
+export function processRawPdfPages(pagesDetailed: Array<any>): string {
+    // The pagesDetailed structure from raw_pdf includes all the data needed for table processing
+    // We just need to call the same internal logic that extractTextWithoutHorizontalLines uses
+
+    // Import the internal function types
+    type Item = { x: number; y: number; str: string; fontName?: string };
+    type Rule = { y: number; x1: number; x2: number };
+
+    // Transform pagesDetailed into the format expected by table processing
+    const pages: Array<{ items: Item[]; rules: Rule[] }> = pagesDetailed.map(page => {
+        const allItems: Item[] = (page.textItems || []).map((ti: any) => ({
+            x: ti.x ?? 0,
+            y: ti.y ?? 0,
+            str: ti.str ?? '',
+            fontName: ti.fontName
+        }));
+
+        // Filter out items above "Non Negotiable" marker if present
+        const nonNegMarker = allItems.find(it => it.str.toLowerCase().includes('non negotiable'));
+        const contentStartY = nonNegMarker ? nonNegMarker.y - 10 : 0;
+        const items = nonNegMarker ? allItems.filter(it => it.y < contentStartY) : allItems;
+
+        const rules: Rule[] = (page.horizontalRules || []).map((r: any) => ({
+            y: r.y ?? 0,
+            x1: r.x1 ?? 0,
+            x2: r.x2 ?? 0
+        }));
+
+        return { items, rules };
+    });
+
+    // Delegate to shared table formatting function
+    return formatPagesWithTables(pages);
 }
 
 // Placeholder structured parse function (not implemented yet)

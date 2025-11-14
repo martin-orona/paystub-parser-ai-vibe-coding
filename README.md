@@ -222,3 +222,99 @@ Related code (in `src/parser.ts`): `discoverTables()` (generic discovery), `find
 
 Thresholds currently in use: underline search window (≤15px below header), segment merge gap (≤3 units), header label Y tolerance (±0.5px at underline Y), row grouping tolerance (±2px), footer summary proximity (5–15px below rule), minimum rule width (~50 units). Adjust cautiously—each affects table isolation and row completeness.
 
+## PII-Safe Test Fixture Workflow
+
+For testing and development without exposing sensitive personal information, you can extract structured PDF data to JSON fixtures and then scrub PII before committing them to version control.
+
+### Extracting Fixtures
+
+Generate a fixture file with structured page data (text items with positions, horizontal rules, font information) but **without the raw PDF binary**:
+
+```bash
+npm run dev -- -d data/paystubs \
+  --file "20250815 - Classy - Pay Statement - 20250727 - 20250809.PDF" \
+  --output:raw_pdf \
+  --output:raw_pdf_omit_binary \
+  --output:file fixtures/paystub_20250815_no_binary.json
+```
+
+The `--output:raw_pdf_omit_binary` flag ensures the fixture contains only:
+- `numpages`: Page count
+- `info`: PDF metadata
+- `text`: Full extracted text
+- `pagesDetailed`: Array of page objects with:
+  - `textItems`: Text content with x/y positions, font names, and bold flags
+  - `horizontalRules`: Detected horizontal lines with x1/x2/y coordinates
+  - `styles`: Font style information
+
+**Note:** The flag name is `--output:raw_pdf_omit_binary` (with underscore), not `:omit-binary` (with colon), due to commander CLI parsing limitations.
+
+### Scrubbing PII
+
+Edit the generated JSON file to remove personally identifiable information from the `textItems` array. Replace sensitive values in the `str` field:
+
+```json
+{
+  "pagesDetailed": [
+    {
+      "textItems": [
+        { "x": 29.95, "y": 512.93, "str": "Martin Orona", "fontName": "g_d0_f3", "isBold": true },
+        { "x": 115.34, "y": 500.76, "str": "2606316", "fontName": "g_d0_f3", "isBold": true }
+      ]
+    }
+  ]
+}
+```
+
+Change to generic values:
+
+```json
+{ "x": 29.95, "y": 512.93, "str": "Jane Doe", "fontName": "g_d0_f3", "isBold": true }
+{ "x": 115.34, "y": 500.76, "str": "1234567", "fontName": "g_d0_f3", "isBold": true }
+```
+
+### Processing Fixtures
+
+Process the scrubbed fixture through the same table extraction logic as real PDFs:
+
+```bash
+npm run dev -- \
+  --input:raw_pdf fixtures/paystub_20250815_no_binary.json \
+  --output:unprocessed_text \
+  --output:console \
+  -d data/paystubs
+```
+
+The fixture processing path (`processRawPdfPages()`) uses the same shared table formatting function (`formatPagesWithTables()`) as the live PDF path, ensuring identical output for testing purposes.
+
+### Verification
+
+To verify the fixture produces identical output to the original PDF (ignoring minor whitespace differences):
+
+```bash
+# Process real PDF
+npm run dev -- -d data/paystubs --file "FILE.PDF" \
+  --output:unprocessed_text --output:file /tmp/real_output.txt
+
+# Process fixture
+npm run dev -- --input:raw_pdf fixtures/fixture.json \
+  --output:unprocessed_text --output:file /tmp/fixture_output.txt -d data/paystubs
+
+# Compare (ignoring whitespace)
+diff -w /tmp/real_output.txt /tmp/fixture_output.txt
+```
+
+### Architecture Notes
+
+The PII-safe workflow relies on architectural separation:
+- **Data extraction**: PDF binary → structured page data (text items + positions + rules)
+- **Data processing**: Structured page data → formatted tables
+
+This separation allows:
+1. Binary-free fixtures that don't contain the original PDF
+2. PII scrubbing on the structured text items
+3. Identical table processing for both live PDFs and fixtures
+4. Safe version control of test data
+
+The `binaryBase64` field previously included the entire PDF encoded as base64, which defeated PII scrubbing. Omitting it reduces fixture size by ~98% and prevents accidental PII exposure.
+

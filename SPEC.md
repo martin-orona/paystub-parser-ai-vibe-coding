@@ -61,6 +61,12 @@ async function run(args: any): Promise<void>
 --verbose, -v             Verbose logging [optional]
 --continue                Continue on errors during batch processing [optional]
 --pay-data-regex-parsing-rules <path>  JSON file with regex rules [optional]
+--output:raw_text         Write raw parsed PDF text to output file [optional]
+--output:unprocessed_text Output parsed table text without regex extraction [optional]
+--output:raw_pdf          Output full pdf-parse content object for test generation [optional]
+--output:raw_pdf_omit_binary  Omit binaryBase64 from raw_pdf output [optional]
+--output:console          Output to console instead of/in addition to file [optional]
+--input:raw_pdf <path>    Use previously extracted raw PDF JSON as input [optional]
 ```
 
 #### Usage Examples
@@ -79,6 +85,12 @@ paystub-parser -d ./data/paystubs --pay-data-regex-parsing-rules ./rules.json --
 
 # Verbose mode
 paystub-parser -d ./data/paystubs --verbose
+
+# Generate PII-safe test fixture (without PDF binary)
+paystub-parser -d ./data/paystubs --file "statement.pdf" --output:raw_pdf --output:raw_pdf_omit_binary --output:file fixture.json
+
+# Process test fixture through table extraction
+paystub-parser --input:raw_pdf fixture.json --output:unprocessed_text --output:console -d ./data/paystubs
 ```
 
 #### Parameter Details
@@ -104,6 +116,39 @@ paystub-parser -d ./data/paystubs --verbose
 - Regex flags: `i` (case-insensitive), `m` (multiline), `g` (global)
 - Combine flags: `im` for case-insensitive multiline
 - Only used when `--file-pattern` is specified
+
+**`--output:raw_text` (optional)**
+- Outputs the raw text extracted from the PDF without any processing
+- Useful for debugging PDF text extraction issues
+- Text includes the item delimiter (" | ") between PDF text elements
+
+**`--output:unprocessed_text` (optional)**
+- Outputs formatted tables and metadata without regex-based field extraction
+- Shows the structured table layout with headers, separators, and data rows
+- Useful for validating table extraction before regex parsing
+
+**`--output:raw_pdf` (optional)**
+- Outputs the complete pdf-parse data structure as JSON
+- Includes: page count, metadata, full text, and detailed page structure
+- By default includes `binaryBase64` field with entire PDF encoded as base64
+- Useful for generating test fixtures
+
+**`--output:raw_pdf_omit_binary` (optional)**
+- When used with `--output:raw_pdf`, omits the `binaryBase64` field
+- Reduces fixture file size by ~98%
+- Enables PII-safe test fixtures (binary contains entire original PDF)
+- Output includes only structured data: text items with positions, horizontal rules, font info
+- **Note:** Flag uses underscore (`_omit_binary`), not colon (`:omit-binary`)
+
+**`--output:console` (optional)**
+- Outputs results to console (stdout) instead of or in addition to a file
+- Can be combined with `--output:file` to write to both console and file
+
+**`--input:raw_pdf` (optional)**
+- Uses a previously extracted raw PDF JSON file as input instead of reading a PDF
+- Processes the structured data through the same table extraction logic as live PDFs
+- Enables testing with PII-scrubbed fixtures
+- Must specify `-d` (directory) even though no PDF files are read (required by CLI parser)
 ```
 
 ## Dependencies
@@ -203,6 +248,37 @@ class PaystubParseError extends Error {
 - Parse sample paystubs from different formats
 - Test batch processing
 - Verify error handling
+
+### PII-Safe Test Fixtures
+To enable testing without exposing sensitive personal information:
+
+1. **Generate fixture**: Extract structured PDF data without the binary
+   ```bash
+   npm run dev -- -d data/paystubs --file "statement.pdf" \
+     --output:raw_pdf --output:raw_pdf_omit_binary \
+     --output:file fixtures/test_paystub.json
+   ```
+
+2. **Scrub PII**: Edit the JSON file to replace sensitive values in `pagesDetailed[].textItems[].str`:
+   - Employee names → Generic names ("Jane Doe")
+   - Employee IDs → Generic IDs ("1234567")
+   - Account numbers → Masked values ("***1234")
+   - Addresses → Generic addresses
+
+3. **Test processing**: Verify the scrubbed fixture produces expected output
+   ```bash
+   npm run dev -- --input:raw_pdf fixtures/test_paystub.json \
+     --output:unprocessed_text --output:file expected_output.txt \
+     -d data/paystubs
+   ```
+
+4. **Commit safely**: The fixture contains no PDF binary or PII, safe for version control
+
+Benefits:
+- ~98% smaller file size (no base64-encoded PDF binary)
+- No PII exposure in version control
+- Identical processing to live PDFs (uses same `formatPagesWithTables()` function)
+- Enables regression testing without real paystub data
 
 ### Test Coverage Goal
 - Minimum 80% code coverage
