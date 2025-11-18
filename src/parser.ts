@@ -251,12 +251,14 @@ export function extractTimeOffTable(items: any[], rules: any[]): Array<{ [key: s
         // Map items to columns by closest X
         const cells = new Array(colOrder.length).fill('');
         for (const it of row.items) {
+            const t = it.str.trim();
+            if (!t) continue; // skip empty/invisible fragments to avoid trailing spaces
             let bestIdx = 0, bestDist = Infinity;
             for (let ci = 0; ci < colOrder.length; ci++) {
                 const d = Math.abs(it.x - colX[ci]);
                 if (d < bestDist) { bestDist = d; bestIdx = ci; }
             }
-            cells[bestIdx] = cells[bestIdx] ? `${cells[bestIdx]} ${it.str.trim()}` : it.str.trim();
+            cells[bestIdx] = cells[bestIdx] ? `${cells[bestIdx]} ${t}` : t;
         }
         // If most cells are empty, treat as end of table
         const nonEmpty = cells.filter(Boolean).length;
@@ -280,7 +282,7 @@ import { readFile } from 'fs/promises';
  * @param filePath - Absolute path to the PDF file
  * @returns Extracted text content from the PDF
  */
-export async function loadPdfContent(filePath: string, opts?: { horizontalLines?: boolean; rawText?: boolean }): Promise<string> {
+export async function loadPdfContent(filePath: string, opts?: { horizontalLines?: boolean; rawText?: boolean; verbose?: boolean }): Promise<string> {
     try {
         const dataBuffer = await readFile(filePath);
 
@@ -304,19 +306,21 @@ export async function loadPdfContent(filePath: string, opts?: { horizontalLines?
         } else if (opts?.horizontalLines) {
             text = await extractTextWithHorizontalLineMarkers(dataBuffer, pdfParse);
         } else {
-            text = await extractTextWithoutHorizontalLines(dataBuffer, pdfParse);
+            text = await extractTextWithoutHorizontalLines(dataBuffer, pdfParse, opts?.verbose);
         }
 
-        console.log('--- PDF Text Content Start ---');
-        console.log(text);
-        console.log('--- PDF Text Content End ---');
+        if (opts?.verbose) {
+            console.log('--- PDF Text Content Start ---');
+            console.log(text);
+            console.log('--- PDF Text Content End ---');
+        }
         return text;
     } catch (error) {
         throw new Error(`Failed to load PDF content: ${error instanceof Error ? error.message : String(error)}`);
     }
 }
 // Fresh focused Earnings-only extractor (top-level)
-async function extractTextWithoutHorizontalLines(dataBuffer: Buffer, pdfParse: any): Promise<string> {
+async function extractTextWithoutHorizontalLines(dataBuffer: Buffer, pdfParse: any, verbose?: boolean): Promise<string> {
     const ParserCtor = (pdfParse && (pdfParse.PDFParse || pdfParse.default)) || pdfParse;
     const parser = new ParserCtor(new Uint8Array(dataBuffer));
     const doc = await (parser as any).load();
@@ -334,8 +338,10 @@ async function extractTextWithoutHorizontalLines(dataBuffer: Buffer, pdfParse: a
             page.getOperatorList(),
         ]);
         const rules = detectHorizontalRulesWithRanges(operatorList);
-        console.log(`DEBUG: Page ${pageNum} has ${rules.length} horizontal rules`);
-        rules.forEach((r, i) => console.log(`  Rule ${i}: y=${r.y.toFixed(2)}, x1=${r.x1.toFixed(2)}, x2=${r.x2.toFixed(2)}, width=${(r.x2 - r.x1).toFixed(2)}`));
+        if (verbose) {
+            console.log(`DEBUG: Page ${pageNum} has ${rules.length} horizontal rules`);
+            rules.forEach((r, i) => console.log(`  Rule ${i}: y=${r.y.toFixed(2)}, x1=${r.x1.toFixed(2)}, x2=${r.x2.toFixed(2)}, width=${(r.x2 - r.x1).toFixed(2)}`));
+        }
         const items: Item[] = (textContent.items || [])
             .filter((i: any) => i && typeof i.str === 'string' && i.str.trim().length > 0)
             .map((i: any) => ({
@@ -348,7 +354,7 @@ async function extractTextWithoutHorizontalLines(dataBuffer: Buffer, pdfParse: a
         // Find "Non Negotiable" marker to filter out header content
         const nonNegMarker = items.find(it => it.str.toLowerCase().includes('non negotiable'));
         const contentStartY = nonNegMarker ? nonNegMarker.y - 10 : 0;
-        if (nonNegMarker) {
+        if (nonNegMarker && verbose) {
             console.log(`DEBUG: Found "Non Negotiable" marker at y=${nonNegMarker.y.toFixed(2)}, filtering items above y=${contentStartY.toFixed(2)}`);
         }
 
@@ -360,14 +366,14 @@ async function extractTextWithoutHorizontalLines(dataBuffer: Buffer, pdfParse: a
     await parser.destroy?.();
 
     // Delegate to shared table formatting function
-    return formatPagesWithTables(pages);
+    return formatPagesWithTables(pages, verbose);
 }
 
 /**
  * Shared table formatting logic that works on structured page data
  * This allows both live PDF parsing and raw_pdf JSON fixtures to use the same logic
  */
-function formatPagesWithTables(pages: Array<{ items: Array<{ x: number; y: number; str: string; fontName?: string }>; rules: Array<{ y: number; x1: number; x2: number }> }>): string {
+function formatPagesWithTables(pages: Array<{ items: Array<{ x: number; y: number; str: string; fontName?: string }>; rules: Array<{ y: number; x1: number; x2: number }> }>, verbose?: boolean): string {
     type Item = { x: number; y: number; str: string; fontName?: string };
     type Rule = { y: number; x1: number; x2: number };
     type Row = { y: number; items: Item[] };
@@ -396,9 +402,9 @@ function formatPagesWithTables(pages: Array<{ items: Array<{ x: number; y: numbe
      * Uses table width consistency and vertical spacing to filter false positives
      * Returns array of table definitions with their column labels
      */
-    const discoverTables = (items: Item[], rules: Rule[]): Array<{ labels: string[]; firstCol: string; minLabels: number }> => {
+    const discoverTables = (items: Item[], rules: Rule[]): Array<{ labels: string[]; firstCol: string; minLabels: number; x1: number; x2: number }> => {
         const rows = groupByY(items, 4);
-        const discoveredTables: Array<{ labels: string[]; firstCol: string; minLabels: number }> = [];
+        const discoveredTables: Array<{ labels: string[]; firstCol: string; minLabels: number; x1: number; x2: number }> = [];
         const usedYPositions = new Set<number>();
 
         // Find all bold text rows with underlines below them
@@ -565,12 +571,16 @@ function formatPagesWithTables(pages: Array<{ items: Array<{ x: number; y: numbe
                 const hasKnownHeader = labels.some(l => commonHeaders.includes(l));
                 if (!hasKnownHeader) continue;
 
-                console.log(`DEBUG: Discovered table header at y=${row.y.toFixed(2)}, width=${tableWidth.toFixed(0)}, X=[${tableX1.toFixed(0)}-${tableX2.toFixed(0)}]: ${labels.join(', ')}`);
+                if (verbose) {
+                    console.log(`DEBUG: Discovered table header at y=${row.y.toFixed(2)}, width=${tableWidth.toFixed(0)}, X=[${tableX1.toFixed(0)}-${tableX2.toFixed(0)}]: ${labels.join(', ')}`);
+                }
 
                 discoveredTables.push({
                     labels,
                     firstCol: labels[0],
-                    minLabels: Math.max(2, Math.floor(labels.length * 0.5))
+                    minLabels: Math.max(2, Math.floor(labels.length * 0.5)),
+                    x1: tableX1,
+                    x2: tableX2
                 });
             }
 
@@ -578,7 +588,7 @@ function formatPagesWithTables(pages: Array<{ items: Array<{ x: number; y: numbe
         }
 
         return discoveredTables;
-    }; const findTableOnPage = (items: Item[], rules: Rule[], tableLabels: string[], firstColName: string, minLabels = 3) => {
+    }; const findTableOnPage = (items: Item[], rules: Rule[], tableLabels: string[], firstColName: string, minLabels = 3, xRange?: { x1: number; x2: number }) => {
         const rows = groupByY(items, 4);
         const findHeader = () => {
             for (let i = 0; i < rows.length; i++) {
@@ -595,6 +605,8 @@ function formatPagesWithTables(pages: Array<{ items: Array<{ x: number; y: numbe
                         const t = it.str.trim();
                         const m = tableLabels.find((l: string) => t.toLowerCase() === l.toLowerCase());
                         if (m) {
+                            // Constrain header candidates to discovered X-range when available
+                            if (xRange && (it.x < xRange.x1 - 2 || it.x > xRange.x2 + 2)) continue;
                             const arr = labelCandidates.get(m) || [];
                             arr.push(it);
                             labelCandidates.set(m, arr);
@@ -614,6 +626,7 @@ function formatPagesWithTables(pages: Array<{ items: Array<{ x: number; y: numbe
                         if (lab === firstColName) continue;
                         const options = (labelCandidates.get(lab) || [])
                             .filter(it => Math.abs(it.y - firstAnchor.y) <= 2 && it.x > firstAnchor.x - 1)
+                            .filter(it => !xRange || (it.x >= xRange.x1 - 2 && it.x <= xRange.x2 + 2))
                             .sort((a, b) => a.x - b.x);
                         if (options.length > 0) {
                             labelToX.set(lab, options[0]!.x);
@@ -625,7 +638,9 @@ function formatPagesWithTables(pages: Array<{ items: Array<{ x: number; y: numbe
                     const xs = Array.from(labelToX.values());
                     const minX = Math.min(...xs);
                     const maxX = Math.max(...xs);
-                    console.log(`DEBUG: ${firstColName} header at Y=${headerTopY.toFixed(2)}, X range=[${minX.toFixed(2)}, ${maxX.toFixed(2)}]`);
+                    if (verbose) {
+                        console.log(`DEBUG: ${firstColName} header at Y=${headerTopY.toFixed(2)}, X range=[${minX.toFixed(2)}, ${maxX.toFixed(2)}]`);
+                    }
                     // Find underline rules below header Y (within 15px below to handle spacing variations)
                     // AND that overlap with the header label X range (to exclude rules from other tables)
                     const underlineNearHeader = rules
@@ -634,6 +649,7 @@ function formatPagesWithTables(pages: Array<{ items: Array<{ x: number; y: numbe
                             r.y >= headerTopY - 15 &&
                             Math.min(r.x2, maxX + 10) - Math.max(r.x1, minX - 10) > 0  // Rule overlaps with header X range
                         )
+                        .filter(r => !xRange || (Math.min(r.x2, xRange.x2) - Math.max(r.x1, xRange.x1)) > 0)
                         .sort((a, b) => b.y - a.y);
                     // Group rules by Y (within 1px) to find candidate header lines at that Y
                     const rulesByY = new Map<number, Rule[]>();
@@ -668,16 +684,26 @@ function formatPagesWithTables(pages: Array<{ items: Array<{ x: number; y: numbe
                         }
                     }
                     // Combine all spans that overlap the detected header labels range
-                    const overlappingSpans = spans.filter(sp => (Math.min(sp.x2, maxX + 5) - Math.max(sp.x1, minX - 5)) > 0);
-                    const tableX1 = overlappingSpans.length ? Math.min(...overlappingSpans.map(s => s.x1)) : (minX - 8);
-                    const tableX2 = overlappingSpans.length ? Math.max(...overlappingSpans.map(s => s.x2)) : (maxX + 8);
-                    console.log(`DEBUG: Found ${bestRules.length} underline rules at y=${bestY.toFixed(2)}`);
-                    bestRules.forEach((r, i) => console.log(`  Rule ${i}: x1=${r.x1.toFixed(2)}, x2=${r.x2.toFixed(2)}, width=${(r.x2 - r.x1).toFixed(2)}`));
-                    console.log(`DEBUG: Table bounds (from header rule span): x1=${tableX1.toFixed(2)}, x2=${tableX2.toFixed(2)}, width=${(tableX2 - tableX1).toFixed(2)}`);
+                    const overlappingSpans = spans
+                        .filter(sp => (Math.min(sp.x2, maxX + 5) - Math.max(sp.x1, minX - 5)) > 0)
+                        .filter(sp => !xRange || (Math.min(sp.x2, xRange.x2) - Math.max(sp.x1, xRange.x1)) > 0);
+                    let tableX1 = overlappingSpans.length ? Math.min(...overlappingSpans.map(s => s.x1)) : (minX - 8);
+                    let tableX2 = overlappingSpans.length ? Math.max(...overlappingSpans.map(s => s.x2)) : (maxX + 8);
+                    if (xRange) {
+                        tableX1 = Math.max(tableX1, xRange.x1);
+                        tableX2 = Math.min(tableX2, xRange.x2);
+                    }
+                    if (verbose) {
+                        console.log(`DEBUG: Found ${bestRules.length} underline rules at y=${bestY.toFixed(2)}`);
+                        bestRules.forEach((r, i) => console.log(`  Rule ${i}: x1=${r.x1.toFixed(2)}, x2=${r.x2.toFixed(2)}, width=${(r.x2 - r.x1).toFixed(2)}`));
+                        console.log(`DEBUG: Table bounds (from header rule span): x1=${tableX1.toFixed(2)}, x2=${tableX2.toFixed(2)}, width=${(tableX2 - tableX1).toFixed(2)}`);
+                    }
                     // Detect bold font from the actual header row (not the entire band)
                     // Use the font from the firstAnchor item (the first column label)
                     const boldFont = firstAnchor.fontName;
-                    console.log(`DEBUG: Header bold font: ${boldFont}`);
+                    if (verbose) {
+                        console.log(`DEBUG: Header bold font: ${boldFont}`);
+                    }
 
                     // Find body end rule (footer/summary separator)
                     // Strategy: Merge adjacent rules at same Y, then find full-width rules (spanning >75% of table width)
@@ -725,7 +751,9 @@ function formatPagesWithTables(pages: Array<{ items: Array<{ x: number; y: numbe
 
                     // Prefer rules with bold text matching the table name below (summary row)
                     let bodyEndRule: Rule | undefined;
-                    console.log(`DEBUG: Checking ${candidateEndRules.length} candidate end rules for table ${firstColName}`);
+                    if (verbose) {
+                        console.log(`DEBUG: Checking ${candidateEndRules.length} candidate end rules for table ${firstColName}`);
+                    }
                     for (const rule of candidateEndRules) {
                         const itemsNearBelow = items.filter(it =>
                             it.y < rule.y - 5 && it.y > rule.y - 15 &&
@@ -737,7 +765,9 @@ function formatPagesWithTables(pages: Array<{ items: Array<{ x: number; y: numbe
                             it.str.toLowerCase().includes(firstColName.toLowerCase())
                         );
                         const hasBoldNearBelow = itemsNearBelow.some(it => it.fontName === boldFont);
-                        console.log(`  Rule at y=${rule.y.toFixed(2)}: ${itemsNearBelow.length} items 5-15px below, hasBoldBelow=${hasBoldNearBelow}, matchesTableName=${hasMatchingBoldBelow}`);
+                        if (verbose) {
+                            console.log(`  Rule at y=${rule.y.toFixed(2)}: ${itemsNearBelow.length} items 5-15px below, hasBoldBelow=${hasBoldNearBelow}, matchesTableName=${hasMatchingBoldBelow}`);
+                        }
                         if (hasMatchingBoldBelow) {
                             bodyEndRule = rule;
                             break;  // Use first (topmost) rule with matching bold text below
@@ -746,9 +776,13 @@ function formatPagesWithTables(pages: Array<{ items: Array<{ x: number; y: numbe
                     // If no rule with bold text, use the bottommost (last in sorted list) full-width rule
                     if (!bodyEndRule && candidateEndRules.length > 0) {
                         bodyEndRule = candidateEndRules[candidateEndRules.length - 1];
-                        console.log(`  No bold summary found, using bottommost full-width rule at y=${bodyEndRule.y.toFixed(2)}`);
+                        if (verbose) {
+                            console.log(`  No bold summary found, using bottommost full-width rule at y=${bodyEndRule.y.toFixed(2)}`);
+                        }
                     }
-                    if (bodyEndRule) console.log(`DEBUG: Body end rule at y=${bodyEndRule.y.toFixed(2)}`);
+                    if (bodyEndRule && verbose) {
+                        console.log(`DEBUG: Body end rule at y=${bodyEndRule.y.toFixed(2)}`);
+                    }
                     // Body is BETWEEN header underline (bestY) and summary separator (bodyEndRule.y)
                     // PDF coords are bottom-up, so body items have: bodyEndRule.y <= item.y < bestY
                     // Special case: If items at bodyEndRule.y are bold (summary row), exclude them from body
@@ -764,8 +798,25 @@ function formatPagesWithTables(pages: Array<{ items: Array<{ x: number; y: numbe
                         const hasBoldAtSeparator = itemsAtSeparator.some(it => it.fontName === boldFont);
                         // If bold items at separator, exclude them (summary row); otherwise include them (data row)
                         bodyBottomY = hasBoldAtSeparator ? bodyEndRule.y : bodyEndRule.y - 1;
+                    } else {
+                        // Fallback: no end rule; look for a bold summary row below the header that matches the table name
+                        const potentialSummaryRows = groupByY(
+                            items.filter(it =>
+                                it.x >= tableX1 - 2 && it.x <= tableX2 + 2 &&
+                                it.y < bestY - 5 && it.y > bestY - 80 &&
+                                it.fontName === boldFont
+                            ), 4
+                        ).filter(r => r.items.some(it => it.str.toLowerCase().includes(firstColName.toLowerCase())));
+                        if (potentialSummaryRows.length > 0) {
+                            bodyBottomY = potentialSummaryRows[0].y; // set boundary at summary row Y so later logic can pick it up
+                            if (verbose) {
+                                console.log(`DEBUG: No end rule; using fallback summary boundary at y=${bodyBottomY.toFixed(2)} for table ${firstColName}`);
+                            }
+                        }
                     }
-                    console.log(`DEBUG: Body Y range: ${bodyBottomY.toFixed(2)} < y < ${bodyTopY.toFixed(2)}`);
+                    if (verbose) {
+                        console.log(`DEBUG: Body Y range: ${bodyBottomY.toFixed(2)} < y < ${bodyTopY.toFixed(2)}`);
+                    }
                     return { labelToX, tableX1, tableX2, bodyTopY, bodyBottomY, columnRules: bestRules, boldFont };
                 }
             }
@@ -775,14 +826,20 @@ function formatPagesWithTables(pages: Array<{ items: Array<{ x: number; y: numbe
         if (!h) return null;
         const colOrder = tableLabels;
         const colX = colOrder.map(c => h.labelToX.get(c) ?? (c === firstColName ? h.tableX1 + 8 : h.tableX2 - 8));
-        console.log(`DEBUG: Column X positions:`, colOrder.map((c, i) => `${c}=${colX[i].toFixed(2)}`).join(', '));
+        if (verbose) {
+            console.log(`DEBUG: Column X positions:`, colOrder.map((c, i) => `${c}=${colX[i].toFixed(2)}`).join(', '));
+        }
         const inTable = (it: Item) => it.x >= h.tableX1 - 2 && it.x <= h.tableX2 + 2 && it.y > h.bodyBottomY && it.y < h.bodyTopY;
         const allTableItems = items.filter(it => it.x >= h.tableX1 - 2 && it.x <= h.tableX2 + 2);
-        console.log(`DEBUG: All ${allTableItems.length} items within table X bounds (showing Y 250-450):`);
-        allTableItems.filter(it => it.y >= 250 && it.y <= 450).forEach(it => console.log(`  y=${it.y.toFixed(2)}, x=${it.x.toFixed(2)}, str="${it.str}" font=${it.fontName}`));
+        if (verbose) {
+            console.log(`DEBUG: All ${allTableItems.length} items within table X bounds (showing Y 250-450):`);
+            allTableItems.filter(it => it.y >= 250 && it.y <= 450).forEach(it => console.log(`  y=${it.y.toFixed(2)}, x=${it.x.toFixed(2)}, str="${it.str}" font=${it.fontName}`));
+        }
         const bodyRows = groupByY(items.filter(inTable), 4);
-        console.log(`DEBUG: ${bodyRows.length} body rows in Y range ${h.bodyBottomY.toFixed(2)} < y < ${h.bodyTopY.toFixed(2)}:`);
-        bodyRows.forEach((r, i) => console.log(`  Body row ${i}: y=${r.y.toFixed(2)}, items: ${r.items.map(it => `"${it.str}"`).join(', ')}`))
+        if (verbose) {
+            console.log(`DEBUG: ${bodyRows.length} body rows in Y range ${h.bodyBottomY.toFixed(2)} < y < ${h.bodyTopY.toFixed(2)}:`);
+            bodyRows.forEach((r, i) => console.log(`  Body row ${i}: y=${r.y.toFixed(2)}, items: ${r.items.map(it => `"${it.str}"`).join(', ')}`));
+        }
         const belowEnd = (it: Item) => it.x >= h.tableX1 - 2 && it.x <= h.tableX2 + 2 && it.y <= (h.bodyBottomY + 2);
         // Find summary row: look for bold text matching first column name at/below the body end separator
         // Prefer longer matches (e.g., "Gross Earnings" over "Earnings", "Total Direct Deposits" over "Direct Deposits")
@@ -799,6 +856,7 @@ function formatPagesWithTables(pages: Array<{ items: Array<{ x: number; y: numbe
             const cells = new Array(colOrder.length).fill('');
             for (const it of r.items) {
                 const t = it.str.trim();
+                if (!t) continue; // Skip empty/whitespace-only items
                 // Find the closest column by X position
                 let bestIdx = 0; let bestDist = Infinity;
                 for (let ci = 0; ci < colOrder.length; ci++) {
@@ -842,11 +900,13 @@ function formatPagesWithTables(pages: Array<{ items: Array<{ x: number; y: numbe
 
         // Discover all tables on the page
         const discoveredTables = discoverTables(items, rules);
-        console.log(`DEBUG: Discovered ${discoveredTables.length} tables on page`);
+        if (verbose) {
+            console.log(`DEBUG: Discovered ${discoveredTables.length} tables on page`);
+        }
 
         // Extract each discovered table
         for (const tableSpec of discoveredTables) {
-            const table = findTableOnPage(items, rules, tableSpec.labels, tableSpec.firstCol, tableSpec.minLabels);
+            const table = findTableOnPage(items, rules, tableSpec.labels, tableSpec.firstCol, tableSpec.minLabels, { x1: tableSpec.x1, x2: tableSpec.x2 });
             if (table) {
                 // Use the first column name for the summary label (may be prefixed with "Total" or "Gross")
                 const summaryLabel = tableSpec.firstCol;
@@ -864,7 +924,7 @@ function formatPagesWithTables(pages: Array<{ items: Array<{ x: number; y: numbe
             out.push(headerLine);
             out.push(headerSeparator);
             for (const row of timeOffRows) {
-                out.push(headers.map(h => row[h] || '').join(joiner));
+                out.push(headers.map(h => (row[h] || '').trim()).join(joiner));
             }
             out.push(footerSeparator);
             out.push(''); // Empty line after table
@@ -882,7 +942,7 @@ function formatPagesWithTables(pages: Array<{ items: Array<{ x: number; y: numbe
  * @param pagesDetailed - Array of page objects from raw_pdf JSON extraction
  * @returns Formatted text with tables and metadata
  */
-export function processRawPdfPages(pagesDetailed: Array<any>): string {
+export function processRawPdfPages(pagesDetailed: Array<any>, verbose?: boolean): string {
     // The pagesDetailed structure from raw_pdf includes all the data needed for table processing
     // We just need to call the same internal logic that extractTextWithoutHorizontalLines uses
 
@@ -914,11 +974,11 @@ export function processRawPdfPages(pagesDetailed: Array<any>): string {
     });
 
     // Delegate to shared table formatting function
-    return formatPagesWithTables(pages);
+    return formatPagesWithTables(pages, verbose);
 }
 
 // Placeholder structured parse function (not implemented yet)
-export async function parsePaystub(filePath: string, opts?: { horizontalLines?: boolean; rawText?: boolean }): Promise<PaystubData> {
+export async function parsePaystub(filePath: string, opts?: { horizontalLines?: boolean; rawText?: boolean; verbose?: boolean }): Promise<PaystubData> {
     const rawText = await loadPdfContent(filePath, opts);
     void rawText;
     throw new Error('Paystub parsing not yet implemented');

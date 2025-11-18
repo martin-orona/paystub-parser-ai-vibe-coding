@@ -5,7 +5,7 @@ import { parsePaystub, type PaystubData, loadPdfContent } from './parser';
 import { loadRules, extractPayData } from './extractor';
 
 interface CliArgs {
-    directory: string;
+    directory?: string;
     file?: string;
     filePattern?: string;
     filePatternFlags?: string;
@@ -16,6 +16,7 @@ interface CliArgs {
     outputFile?: string; // --output:file <path|name>
     outputRawText?: boolean; // --output:raw_text
     outputUnprocessedText?: boolean; // --output:unprocessed_text
+    outputUnformatted?: boolean; // --output:unformatted
     outputConsole?: boolean; // --output:console
     outputRawPdf?: boolean; // --output:raw_pdf
     outputRawPdfOmitBinary?: boolean; // --output:raw_pdf:omit-binary
@@ -37,8 +38,13 @@ export async function main(args?: string[]): Promise<void> {
     }
 
     try {
+        // Ensure we have at least one way to locate input
+        if (!options.directory && !options.file && !options.inputRawPdfFile) {
+            throw new Error('You must provide either --directory, --file, or --input:raw_pdf');
+        }
+
         // Validate directory exists unless using a raw PDF input file override
-        if (!options.inputRawPdfFile) {
+        if (!options.inputRawPdfFile && options.directory) {
             await validateDirectory(options.directory);
         }
 
@@ -71,6 +77,7 @@ export async function main(args?: string[]): Promise<void> {
         const results: PaystubData[] = [];
         const rawTexts: Array<{ file: string; text: string }> = [];
         const unprocessedTexts: Array<{ file: string; text: string }> = [];
+        const unformattedDataList: Array<{ file: string; data: Record<string, any> }> = [];
         const extractedDataList: Array<{ file: string; data: Record<string, any> }> = [];
         const rawPdfObjects: Array<{ file: string; data: any }> = [];
 
@@ -108,17 +115,27 @@ export async function main(args?: string[]): Promise<void> {
 
                         // Process through table parsing logic using the structured page data
                         const { processRawPdfPages } = await import('./parser.js');
-                        text = processRawPdfPages(rawObj.pagesDetailed);
+                        text = processRawPdfPages(rawObj.pagesDetailed, options.verbose);
                         text = text.replace(/\r\n/g, '\n').replace(/\r/g, '\n');
 
                         if (options.outputUnprocessedText) {
                             unprocessedTexts.push({ file: basename(filePath), text });
+                        } else if (options.outputUnformatted && rules) {
+                            const extractedData = extractPayData(text, rules, options.verbose);
+                            unformattedDataList.push({ file: basename(filePath), data: extractedData });
+                            if (options.verbose) {
+                                console.log('\n--- Extracted Pay Data (Unformatted) ---');
+                                console.log(JSON.stringify(extractedData, null, 2));
+                                console.log('--- End Extracted Pay Data ---\n');
+                            }
                         } else if (rules) {
-                            const extractedData = extractPayData(text, rules);
+                            const extractedData = extractPayData(text, rules, options.verbose);
                             extractedDataList.push({ file: basename(filePath), data: extractedData });
-                            console.log('\n--- Extracted Pay Data ---');
-                            console.log(JSON.stringify(extractedData, null, 2));
-                            console.log('--- End Extracted Pay Data ---\n');
+                            if (options.verbose) {
+                                console.log('\n--- Extracted Pay Data ---');
+                                console.log(JSON.stringify(extractedData, null, 2));
+                                console.log('--- End Extracted Pay Data ---\n');
+                            }
                         }
                     } else {
                         // No output mode specified - shouldn't reach here but handle it
@@ -233,7 +250,8 @@ export async function main(args?: string[]): Promise<void> {
                     // Load raw PDF text
                     let text = await loadPdfContent(filePath, {
                         horizontalLines: options.pdfContentIncludeHorizontalLines,
-                        rawText: options.pdfContentRawText
+                        rawText: options.pdfContentRawText,
+                        verbose: options.verbose
                     });
 
                     // Normalize line breaks to \n for easier regex matching
@@ -245,16 +263,31 @@ export async function main(args?: string[]): Promise<void> {
                     } else if (options.outputUnprocessedText) {
                         // Store parsed/table-formatted text for output (before regex extraction)
                         unprocessedTexts.push({ file: basename(filePath), text });
+                    } else if (options.outputUnformatted) {
+                        // Extract and store unformatted pay data using rules
+                        if (rules) {
+                            const extractedData = extractPayData(text, rules, options.verbose);
+                            unformattedDataList.push({ file: basename(filePath), data: extractedData });
+
+                            // Output to console for debugging
+                            if (options.verbose) {
+                                console.log('\n--- Extracted Pay Data (Unformatted) ---');
+                                console.log(JSON.stringify(extractedData, null, 2));
+                                console.log('--- End Extracted Pay Data ---\n');
+                            }
+                        }
                     } else {
                         // Extract structured data using rules
                         if (rules) {
-                            const extractedData = extractPayData(text, rules);
+                            const extractedData = extractPayData(text, rules, options.verbose);
                             extractedDataList.push({ file: basename(filePath), data: extractedData });
 
                             // Output to console for debugging
-                            console.log('\n--- Extracted Pay Data ---');
-                            console.log(JSON.stringify(extractedData, null, 2));
-                            console.log('--- End Extracted Pay Data ---\n');
+                            if (options.verbose) {
+                                console.log('\n--- Extracted Pay Data ---');
+                                console.log(JSON.stringify(extractedData, null, 2));
+                                console.log('--- End Extracted Pay Data ---\n');
+                            }
                         }
                     }
                 }
@@ -315,10 +348,24 @@ export async function main(args?: string[]): Promise<void> {
                 await writeFile(resolvedPath, content, 'utf8');
                 console.log(`\nUnprocessed PDF text written to: ${resolvedPath}`);
             }
+        } else if (options.outputUnformatted) {
+            const content = unformattedDataList.length === 1
+                ? JSON.stringify(unformattedDataList[0].data, null, 2)
+                : unformattedDataList.map(ud => `===== ${ud.file} =====\n${JSON.stringify(ud.data, null, 2)}`).join('\n\n');
+            if (options.outputConsole) {
+                console.log('\n--- Unformatted Pay Data Start ---');
+                console.log(content);
+                console.log('--- Unformatted Pay Data End ---');
+            } else {
+                const targetName = options.outputFile || 'unformatted_data.json';
+                const resolvedPath = resolveOutputPath(targetName, options.directory);
+                await writeFile(resolvedPath, content, 'utf8');
+                console.log(`\nUnformatted pay data written to: ${resolvedPath}`);
+            }
         }
 
         // Summary (structured parse currently not implemented, so results may be empty)
-        console.log(`\nProcessed ${options.outputRawPdf ? rawPdfObjects.length : options.outputRawText ? rawTexts.length : options.outputUnprocessedText ? unprocessedTexts.length : results.length} of ${filesToProcess.length} file(s)`);
+        console.log(`\nProcessed ${options.outputRawPdf ? rawPdfObjects.length : options.outputRawText ? rawTexts.length : options.outputUnprocessedText ? unprocessedTexts.length : options.outputUnformatted ? unformattedDataList.length : results.length} of ${filesToProcess.length} file(s)`);
 
     } catch (error) {
         console.error('Error:', error instanceof Error ? error.message : String(error));
@@ -349,8 +396,8 @@ function parseCommandLine(args: string[] | undefined): CliArgs {
     program
         .name('paystub-parser')
         .description('Parse PDF paystubs and extract structured financial data')
-        .requiredOption('-d, --directory <path>', 'Directory containing paystub PDF files')
-        .option('--file <filename>', 'Specific file to parse (relative to directory)')
+        .option('-d, --directory <path>', 'Directory containing paystub PDF files (optional if --file is a full/relative path)')
+        .option('--file <filename>', 'Specific file to parse (absolute path, relative to CWD, or relative to --directory)')
         .option('--input:raw_pdf <path>', 'Use previously extracted raw PDF JSON as input instead of reading PDF')
         .option('--file-pattern <regex>', 'Regex pattern to filter files')
         .option('--file-pattern-flags <flags>', 'Regex flags (e.g., "i", "im")')
@@ -359,9 +406,10 @@ function parseCommandLine(args: string[] | undefined): CliArgs {
         .option('--pdf-content:raw-text', 'Use pdf-parse default text extraction (no custom grouping)', false)
         .option('--output:file <path>', 'Output file path/name for raw or structured data (defaults to output.json)', 'output.json')
         .option('--output:raw_text', 'Write raw parsed PDF text to output file (no data filtering)', false)
-        .option('--output:unprocessed_text', 'Output parsed table text without regex extraction', false)
         .option('--output:raw_pdf', 'Output full pdf-parse content object (metadata + text) for test generation', false)
         .option('--output:raw_pdf_omit_binary', 'Omit binaryBase64 from raw_pdf output (keeps only structured data)', false)
+        .option('--output:unprocessed_text', 'Output parsed table text without regex extraction', false)
+        .option('--output:unformatted', 'Output raw pay data object from regex extraction (unformatted)', false)
         .option('--output:console', 'Output raw parsed PDF text or raw PDF object to console instead of file', false)
         .option('-f, --format <type>', 'Output format (json|csv)', 'json')
         .option('-o, --output <path>', 'Output file path')
@@ -379,6 +427,7 @@ function parseCommandLine(args: string[] | undefined): CliArgs {
         outputFile: rawOpts['output:file'] ?? rawOpts.outputFile,
         outputRawText: rawOpts['output:raw_text'] ?? rawOpts.outputRawText ?? false,
         outputUnprocessedText: rawOpts['output:unprocessed_text'] ?? rawOpts.outputUnprocessedText ?? false,
+        outputUnformatted: rawOpts['output:unformatted'] ?? rawOpts.outputUnformatted ?? false,
         outputConsole: rawOpts['output:console'] ?? rawOpts.outputConsole ?? false,
         outputRawPdf: rawOpts['output:raw_pdf'] ?? rawOpts.outputRawPdf ?? false,
         outputRawPdfOmitBinary: rawOpts['output:raw_pdf_omit_binary'] ?? rawOpts.outputRawPdfOmitBinary ?? false,
@@ -391,21 +440,31 @@ function parseCommandLine(args: string[] | undefined): CliArgs {
  * Determine which files to process based on CLI arguments
  */
 async function getFilesToProcess(options: CliArgs): Promise<string[]> {
-    // If --file is specified, use only that file
+    // If --file is specified, resolve it intelligently
     if (options.file) {
-        const filePath = join(options.directory, options.file);
-        const fileStats = await stat(filePath);
-        if (!fileStats.isFile()) {
-            throw new Error(`Specified file not found: ${options.file}`);
+        let filePath = options.file;
+        if (!isAbsolute(filePath)) {
+            // If a directory is provided, resolve relative to it; otherwise use as given (relative to CWD)
+            filePath = options.directory ? join(options.directory, filePath) : filePath;
+        }
+        const fileStats = await stat(filePath).catch(() => null);
+        if (!fileStats || !fileStats.isFile()) {
+            throw new Error(`Specified file not found or not a file: ${filePath}`);
         }
         return [filePath];
     }
 
+    // If no directory is provided, we cannot do batch processing
+    if (!options.directory) {
+        throw new Error('Batch processing requires --directory when --file is not provided');
+    }
+
     // Read all files in directory
-    const allFiles = await readdir(options.directory);
+    const dir = options.directory!;
+    const allFiles = await readdir(dir);
     let pdfFiles = allFiles
         .filter(file => file.toLowerCase().endsWith('.pdf'))
-        .map(file => join(options.directory, file));
+        .map(file => join(dir, file));
 
     // Apply file pattern filter if specified
     if (options.filePattern) {
@@ -425,9 +484,9 @@ async function getFilesToProcess(options: CliArgs): Promise<string[]> {
     return pdfFiles;
 }
 
-function resolveOutputPath(targetName: string, directory: string): string {
+function resolveOutputPath(targetName: string, directory?: string): string {
     // If targetName appears to be just a filename (no path separators) join with directory
-    if (!/[/\\]/.test(targetName) && !isAbsolute(targetName)) {
+    if (directory && !/[\/\\]/.test(targetName) && !isAbsolute(targetName)) {
         return join(directory, targetName);
     }
     return targetName;

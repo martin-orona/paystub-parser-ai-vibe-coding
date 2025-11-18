@@ -1,0 +1,242 @@
+{
+    "variables": {
+        "DecimalNumberValue": "\\-?\\b\\d+(?:\\.\\d{2,4}\\b)?",
+        "field_delimiter": " \\| ",
+        "line_delimiter": "\\r?\\n",
+        "LongDateValue": "\\b\\w+ \\d{1,2}, \\d{4}\\b",
+        "MoneyValue": "\\-?\\b\\d{1,3}(?:,\\d{3})*(?:\\.\\d{2}){0,1}\\b"
+    },
+    "core_queries": {
+        "table": [
+            "(?<table>",
+            [
+                "(?<table_header>{{table_header}}.*?)",
+                "{{line_delimiter}}",
+                "=+",
+                "{{line_delimiter}}",
+                "(?<table_body>.*?)",
+                "{{line_delimiter}}",
+                "-+",
+                "{{line_delimiter}}",
+                "(?<table_summary>.*?)(?={{line_delimiter}}{{line_delimiter}}|$)"
+            ],
+            ")"
+        ]
+    },
+    "rules": {
+        "check": {
+            "table_header": "Earnings Statement",
+            "find": {
+                "check_number": {
+                    "type": "table_body",
+                    "value": [
+                        "Voucher Number",
+                        "{{field_delimiter}}",
+                        "(?<check_number>\\w+)"
+                    ]
+                },
+                "check_date": {
+                    "type": "table_body",
+                    "value": [
+                        "Check Date",
+                        "{{field_delimiter}}",
+                        "(?<check_date>{{LongDateValue}})"
+                    ]
+                },
+                "pay_period_start": {
+                    "type": "table_body",
+                    "value": [
+                        "Period Beginning",
+                        "{{field_delimiter}}",
+                        "(?<pay_period_start>{{LongDateValue}})"
+                    ]
+                },
+                "pay_period_end": {
+                    "type": "table_body",
+                    "value": [
+                        "Period Ending",
+                        "{{field_delimiter}}",
+                        "(?<pay_period_end>{{LongDateValue}})"
+                    ]
+                },
+                "salary": {
+                    "type": "table_body",
+                    "value": [
+                        "Salary",
+                        "{{field_delimiter}}",
+                        "\\$?",
+                        "(?<salary>{{MoneyValue}}|)"
+                    ]
+                },
+                "net_pay": {
+                    "type": "table_body",
+                    "value": [
+                        "Net Pay",
+                        "{{field_delimiter}}",
+                        "(?<net_pay>{{MoneyValue}})"
+                    ]
+                },
+                "fed_tax_income": {
+                    "type": "table_body",
+                    "value": [
+                        "Fed Taxable Income",
+                        "{{field_delimiter}}",
+                        "(?<fed_tax_income>{{MoneyValue}})"
+                    ]
+                },
+                "hours_worked": {
+                    "type": "table_body",
+                    "value": [
+                        "Total Hours Worked",
+                        "{{field_delimiter}}",
+                        "(?<hours_worked>{{DecimalNumberValue}})"
+                    ]
+                }
+            }
+        },
+        "gross_earnings": {
+            "table_header": {
+                "join_string": "{{field_delimiter}}",
+                "values": [
+                    "Earnings",
+                    "Rate",
+                    "Hours",
+                    "Amount",
+                    "YTD"
+                ]
+            },
+            "find": {
+                "hours": {
+                    "group": "hours"
+                },
+                "period": {
+                    "group": "period"
+                },
+                "ytd": {
+                    "group": "ytd"
+                },
+                "regular_rate": {
+                    "type": "table_body",
+                    "value": [
+                        "regular",
+                        "{{field_delimiter}}",
+                        "(?<regular_rate>{{DecimalNumberValue}})"
+                    ]
+                }
+            },
+            "find_pattern": {
+                "type": "table_summary",
+                "value": [
+                    "Gross Earnings",
+                    "{{field_delimiter}}",
+                    "{{field_delimiter}}",
+                    "(?<hours>{{DecimalNumberValue}})",
+                    "{{field_delimiter}}",
+                    "(?<period>{{MoneyValue}})",
+                    "{{field_delimiter}}",
+                    "(?<ytd>{{MoneyValue}})"
+                ]
+            }
+        },
+        "taxes": {
+            "table_header": {
+                "join_string": "{{field_delimiter}}",
+                "values": [
+                    "Taxes",
+                    "Amount",
+                    "YTD"
+                ]
+            },
+            "find": {
+                "period": {
+                    "group": "period"
+                },
+                "ytd": {
+                    "group": "ytd"
+                }
+            },
+            "find_pattern": {
+                "type": "table_summary",
+                "value": [
+                    "Taxes",
+                    "{{field_delimiter}}",
+                    "(?<period>{{MoneyValue}})",
+                    "{{field_delimiter}}",
+                    "(?<ytd>{{MoneyValue}})"
+                ]
+            }
+        },
+        "deductions": {
+            "table_header": {
+                "join_string": "{{field_delimiter}}",
+                "values": [
+                    "Deductions",
+                    "Amount",
+                    "YTD"
+                ]
+            },
+            "find": {
+                "period": {
+                    "group": "period",
+                    "defaultValue": ""
+                },
+                "ytd": {
+                    "group": "ytd",
+                    "alternateGroup": [
+                        "ytd_only",
+                        "no_deductions"
+                    ]
+                }
+            },
+            "find_pattern": {
+                "type": "table_summary",
+                "value": [
+                    "(?:",
+                    [
+                        "Deductions",
+                        "{{field_delimiter}}",
+                        "(?<period>{{MoneyValue}})",
+                        "{{field_delimiter}}",
+                        "(?<ytd>{{MoneyValue}})"
+                    ],
+                    "|",
+                    "^(?<ytd_only>{{MoneyValue}})",
+                    "|",
+                    "No Deductions(?:(?<no_deductions>)\\W)",
+                    ")"
+                ]
+            }
+        },
+        "deposits": {
+            "table_header": {
+                "join_string": "{{field_delimiter}}",
+                "values": [
+                    "Direct Deposits",
+                    "Type",
+                    "Account",
+                    "Amount"
+                ]
+            },
+            "find": {
+                "total": {
+                    "type": "table_summary",
+                    "value": [
+                        "(?:",
+                        "No Direct Deposits",
+                        "(?<no_deposits>\\W|)",
+                        "|",
+                        [
+                            "Total Direct Deposits",
+                            "(?:",
+                            "{{field_delimiter}}",
+                            "){3}",
+                            "(?<total>{{MoneyValue}})"
+                        ],
+                        ")"
+                    ],
+                    "trim": true
+                }
+            }
+        }
+    }
+}

@@ -1,3 +1,28 @@
+## Quick Start
+
+- Parse a single file and print formatted tables to console:
+  ```bash
+  npm run dev -- --directory data/paystubs \
+    --file "20250703 - Classy - Pay Statement - 20250623 - 20250628.PDF" \
+    --output:unprocessed_text --output:console
+  ```
+- Process a scrubbed fixture and print unformatted fields (rules-driven):
+  ```bash
+  npm run dev -- --input:raw_pdf fixtures/paystub_20250815.json \
+    --output:unformatted --output:console
+  ```
+- Generate a PII-safe fixture without binary:
+  ```bash
+  npm run dev -- -d data/paystubs \
+    --file "20250815 - Classy - Pay Statement - 20250727 - 20250809.PDF" \
+    --output:raw_pdf --output:raw_pdf_omit_binary \
+    --output:file fixtures/paystub_20250815_no_binary.json
+  ```
+
+## CLI usage note
+
+- `--directory` is optional when `--file` includes a resolvable path (absolute or relative to the current working directory). For batch processing (multiple files and patterns), provide `--directory`.
+
 ## Debugger/runtime PDF loading fix
 
 When running under tsx/VS Code debugging, `pdf-parse` may internally resolve a browser build of `pdfjs-dist`, which expects DOM APIs and can throw errors like:
@@ -281,8 +306,7 @@ Process the scrubbed fixture through the same table extraction logic as real PDF
 npm run dev -- \
   --input:raw_pdf fixtures/paystub_20250815_no_binary.json \
   --output:unprocessed_text \
-  --output:console \
-  -d data/paystubs
+  --output:console
 ```
 
 The fixture processing path (`processRawPdfPages()`) uses the same shared table formatting function (`formatPagesWithTables()`) as the live PDF path, ensuring identical output for testing purposes.
