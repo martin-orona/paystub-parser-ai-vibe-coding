@@ -57,6 +57,7 @@ Note: A fully structured typed Paystub object is not yet emitted by the CLI; `pa
 --output:raw_pdf_omit_binary  Omit binaryBase64 from raw_pdf output [optional]
 --output:unformatted      Output raw pay data object from regex extraction [optional]
 --output:csv              Output extracted pay data in CSV format (default if no output mode specified) [optional]
+--output:json             Output extracted pay data in JSON format [optional]
 --output:console          Output to console instead of/in addition to file [optional]
 --input:raw_pdf <path>    Use previously extracted raw PDF JSON as input [optional]
 ```
@@ -78,6 +79,9 @@ paystub-parser -d ./data/paystubs --pay-data:regex-parsing-rules ./rules.json --
 
 # Extract pay data to CSV (default output mode)
 paystub-parser --file ./data/paystubs/statement.pdf --output:csv --output:console
+
+# Extract pay data to JSON
+paystub-parser --file ./data/paystubs/statement.pdf --output:json --output:console
 
 # Verbose mode
 paystub-parser -d ./data/paystubs --verbose
@@ -157,6 +161,12 @@ paystub-parser --input:raw_pdf fixture.json --output:unformatted --output:consol
 - Uses field mappings from `src/output/field_mappings.json` for column headers
 - Can be combined with `--output:console` or `--output:file`
 - Output includes flattened pay data: check info, earnings, taxes, deductions, and deposits
+
+**`--output:json` (optional)**
+- Outputs extracted pay data in JSON format
+- Preserves nested structure of pay data (check, gross_earnings, taxes, deductions, deposits)
+- Can be combined with `--output:console` or `--output:file`
+- For single files, outputs the data object directly; for multiple files, outputs an array
 ```
 
 ## CSV Output Format
@@ -223,6 +233,9 @@ npm run dev -- --file "data/paystubs/statement.pdf" --output:csv --output:consol
 
 # Extract pay data to CSV file
 npm run dev -- --file "data/paystubs/statement.pdf" --output:csv --output:file results.csv
+
+# Extract pay data to JSON
+npm run dev -- --file "data/paystubs/statement.pdf" --output:json --output:console
 
 # Dev runner, single file relative to directory with formatted tables
 npm run dev -- --directory data/paystubs --file "20250703 - Classy - Pay Statement - 20250623 - 20250628.PDF" --output:unprocessed_text --output:console

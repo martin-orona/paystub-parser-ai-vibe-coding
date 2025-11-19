@@ -19,6 +19,7 @@ interface CliArgs {
     outputUnformatted?: boolean; // --output:unformatted
     outputConsole?: boolean; // --output:console
     outputCsv?: boolean; // --output:csv
+    outputJson?: boolean; // --output:json
     outputRawPdf?: boolean; // --output:raw_pdf
     outputRawPdfOmitBinary?: boolean; // --output:raw_pdf:omit-binary
     verbose: boolean;
@@ -379,11 +380,11 @@ export async function main(args?: string[]): Promise<void> {
                     await writeFile(resolvedPath, csvContent, 'utf8');
                     console.log(`\nPay data CSV written to: ${resolvedPath}`);
                 }
-            } else {
-                // JSON format (when outputCsv is explicitly set to false)
+            } else if (options.outputJson) {
+                // JSON format
                 const content = extractedDataList.length === 1
                     ? JSON.stringify(extractedDataList[0].data, null, 2)
-                    : extractedDataList.map(ed => `===== ${ed.file} =====\n${JSON.stringify(ed.data, null, 2)}`).join('\n\n');
+                    : JSON.stringify(extractedDataList.map(ed => ed.data), null, 2);
                 if (options.outputConsole) {
                     console.log('\n--- Pay Data JSON Start ---');
                     console.log(content);
@@ -445,6 +446,7 @@ function parseCommandLine(args: string[] | undefined): CliArgs {
         .option('--output:unformatted', 'Output raw pay data object from regex extraction (unformatted)', false)
         .option('--output:console', 'Output raw parsed PDF text or raw PDF object to console instead of file', false)
         .option('--output:csv', 'Output extracted pay data in CSV format (default if no output mode specified)', false)
+        .option('--output:json', 'Output extracted pay data in JSON format', false)
         .option('-o, --output <path>', 'Output file path')
         .option('-v, --verbose', 'Verbose logging', false)
         .option('--continue', 'Continue on errors during batch processing', false);
@@ -463,6 +465,7 @@ function parseCommandLine(args: string[] | undefined): CliArgs {
         outputUnformatted: rawOpts['output:unformatted'] ?? rawOpts.outputUnformatted ?? false,
         outputConsole: rawOpts['output:console'] ?? rawOpts.outputConsole ?? false,
         outputCsv: rawOpts['output:csv'] ?? rawOpts.outputCsv ?? false,
+        outputJson: rawOpts['output:json'] ?? rawOpts.outputJson ?? false,
         outputRawPdf: rawOpts['output:raw_pdf'] ?? rawOpts.outputRawPdf ?? false,
         outputRawPdfOmitBinary: rawOpts['output:raw_pdf_omit_binary'] ?? rawOpts.outputRawPdfOmitBinary ?? false,
         inputRawPdfFile: rawOpts['input:raw_pdf'] ?? rawOpts.inputRawPdf ?? undefined,
@@ -470,7 +473,8 @@ function parseCommandLine(args: string[] | undefined): CliArgs {
 
     // If no specific output mode is specified, default to CSV format
     const hasOutputMode = options.outputRawPdf || options.outputRawText ||
-        options.outputUnprocessedText || options.outputUnformatted || options.outputCsv;
+        options.outputUnprocessedText || options.outputUnformatted ||
+        options.outputCsv || options.outputJson;
     if (!hasOutputMode) {
         options.outputCsv = true;
     }
