@@ -270,6 +270,7 @@ export function extractTimeOffTable(items: any[], rules: any[]): Array<{ [key: s
     return parsedRows;
 }
 import { readFile } from 'fs/promises';
+import { dirname, join } from 'path';
 
 
 // We'll check operator codes directly from the list
@@ -297,6 +298,16 @@ export async function loadPdfContent(filePath: string, opts?: { horizontalLines?
         // Load pdf-parse via CommonJS require to prefer its Node path.
         // eslint-disable-next-line @typescript-eslint/no-var-requires
         const pdfCjs: any = require('pdf-parse');
+        // Proactively set standardFontDataUrl on both possible pdfjs-dist entry points
+        try {
+            const standardFontDataUrl = resolveStandardFontDataUrl();
+            try {
+                const pdfjsLegacy = require('pdfjs-dist/legacy/build/pdf.js');
+                if (pdfjsLegacy?.GlobalWorkerOptions) {
+                    pdfjsLegacy.GlobalWorkerOptions.standardFontDataUrl = standardFontDataUrl;
+                }
+            } catch { }
+        } catch { }
         const pdfParse = pdfCjs.PDFParse || pdfCjs.default || pdfCjs;
 
         // Extract text using selected strategy (focus on Earnings for now)
@@ -321,52 +332,55 @@ export async function loadPdfContent(filePath: string, opts?: { horizontalLines?
 }
 // Fresh focused Earnings-only extractor (top-level)
 async function extractTextWithoutHorizontalLines(dataBuffer: Buffer, pdfParse: any, verbose?: boolean): Promise<string> {
-    const ParserCtor = (pdfParse && (pdfParse.PDFParse || pdfParse.default)) || pdfParse;
-    const parser = new ParserCtor(new Uint8Array(dataBuffer));
-    const doc = await (parser as any).load();
+    return suppressPdfJsWarnings(async () => {
+        const ParserCtor = (pdfParse && (pdfParse.PDFParse || pdfParse.default)) || pdfParse;
+        const standardFontDataUrl = resolveStandardFontDataUrl();
+        const parser = new ParserCtor(new Uint8Array(dataBuffer), { standardFontDataUrl });
+        const doc = await (parser as any).load();
 
-    type Item = { x: number; y: number; str: string; fontName?: string };
-    type Rule = { y: number; x1: number; x2: number };
-    type Row = { y: number; items: Item[] };
+        type Item = { x: number; y: number; str: string; fontName?: string };
+        type Rule = { y: number; x1: number; x2: number };
+        type Row = { y: number; items: Item[] };
 
-    const pages: Array<{ items: Item[]; rules: Rule[] }> = [];
-    const numPages = doc.numPages;
-    for (let pageNum = 1; pageNum <= numPages; pageNum++) {
-        const page = await doc.getPage(pageNum);
-        const [textContent, operatorList] = await Promise.all([
-            page.getTextContent(),
-            page.getOperatorList(),
-        ]);
-        const rules = detectHorizontalRulesWithRanges(operatorList);
-        if (verbose) {
-            console.log(`DEBUG: Page ${pageNum} has ${rules.length} horizontal rules`);
-            rules.forEach((r, i) => console.log(`  Rule ${i}: y=${r.y.toFixed(2)}, x1=${r.x1.toFixed(2)}, x2=${r.x2.toFixed(2)}, width=${(r.x2 - r.x1).toFixed(2)}`));
+        const pages: Array<{ items: Item[]; rules: Rule[] }> = [];
+        const numPages = doc.numPages;
+        for (let pageNum = 1; pageNum <= numPages; pageNum++) {
+            const page = await doc.getPage(pageNum);
+            const [textContent, operatorList] = await Promise.all([
+                page.getTextContent(),
+                page.getOperatorList(),
+            ]);
+            const rules = detectHorizontalRulesWithRanges(operatorList);
+            if (verbose) {
+                console.log(`DEBUG: Page ${pageNum} has ${rules.length} horizontal rules`);
+                rules.forEach((r, i) => console.log(`  Rule ${i}: y=${r.y.toFixed(2)}, x1=${r.x1.toFixed(2)}, x2=${r.x2.toFixed(2)}, width=${(r.x2 - r.x1).toFixed(2)}`));
+            }
+            const items: Item[] = (textContent.items || [])
+                .filter((i: any) => i && typeof i.str === 'string' && i.str.trim().length > 0)
+                .map((i: any) => ({
+                    x: i.transform?.[4] ?? 0,
+                    y: i.transform?.[5] ?? 0,
+                    str: String(i.str),
+                    fontName: i.fontName
+                }));
+
+            // Find "Non Negotiable" marker to filter out header content
+            const nonNegMarker = items.find(it => it.str.toLowerCase().includes('non negotiable'));
+            const contentStartY = nonNegMarker ? nonNegMarker.y - 10 : 0;
+            if (nonNegMarker && verbose) {
+                console.log(`DEBUG: Found "Non Negotiable" marker at y=${nonNegMarker.y.toFixed(2)}, filtering items above y=${contentStartY.toFixed(2)}`);
+            }
+
+            // Filter out items above the marker (header content we don't want)
+            const filteredItems = nonNegMarker ? items.filter(it => it.y < contentStartY) : items;
+            pages.push({ items: filteredItems, rules });
+            page.cleanup();
         }
-        const items: Item[] = (textContent.items || [])
-            .filter((i: any) => i && typeof i.str === 'string' && i.str.trim().length > 0)
-            .map((i: any) => ({
-                x: i.transform?.[4] ?? 0,
-                y: i.transform?.[5] ?? 0,
-                str: String(i.str),
-                fontName: i.fontName
-            }));
+        await parser.destroy?.();
 
-        // Find "Non Negotiable" marker to filter out header content
-        const nonNegMarker = items.find(it => it.str.toLowerCase().includes('non negotiable'));
-        const contentStartY = nonNegMarker ? nonNegMarker.y - 10 : 0;
-        if (nonNegMarker && verbose) {
-            console.log(`DEBUG: Found "Non Negotiable" marker at y=${nonNegMarker.y.toFixed(2)}, filtering items above y=${contentStartY.toFixed(2)}`);
-        }
-
-        // Filter out items above the marker (header content we don't want)
-        const filteredItems = nonNegMarker ? items.filter(it => it.y < contentStartY) : items;
-        pages.push({ items: filteredItems, rules });
-        page.cleanup();
-    }
-    await parser.destroy?.();
-
-    // Delegate to shared table formatting function
-    return formatPagesWithTables(pages, verbose);
+        // Delegate to shared table formatting function
+        return formatPagesWithTables(pages, verbose);
+    });
 }
 
 /**
@@ -985,12 +999,15 @@ export async function parsePaystub(filePath: string, opts?: { horizontalLines?: 
 }
 
 async function extractTextRaw(dataBuffer: Buffer, pdfParse: any): Promise<string> {
-    // Default pdf-parse output (no custom grouping or markers)
-    const ParserCtor = pdfParse; // already normalized to the class in loadPdfContent
-    const parser = new ParserCtor(new Uint8Array(dataBuffer));
-    const data = await parser.getText();
-    await parser.destroy?.();
-    return data.text;
+    return suppressPdfJsWarnings(async () => {
+        // Default pdf-parse output (no custom grouping or markers)
+        const ParserCtor = pdfParse; // already normalized to the class in loadPdfContent
+        const standardFontDataUrl = resolveStandardFontDataUrl();
+        const parser = new ParserCtor(new Uint8Array(dataBuffer), { standardFontDataUrl });
+        const data = await parser.getText();
+        await parser.destroy?.();
+        return data.text;
+    });
 }
 
 /**
@@ -1001,37 +1018,40 @@ async function extractTextRaw(dataBuffer: Buffer, pdfParse: any): Promise<string
  * @returns Text with horizontal line markers inserted
  */
 async function extractTextWithHorizontalLineMarkers(dataBuffer: Buffer, pdfParse: any): Promise<string> {
-    // We need to access the internal pdfjs document, so we construct a parser instance
-    const PDFParseCtor = pdfParse.PDFParse || pdfParse.default || pdfParse;
-    const parser = new PDFParseCtor(new Uint8Array(dataBuffer));
+    return suppressPdfJsWarnings(async () => {
+        // We need to access the internal pdfjs document, so we construct a parser instance
+        const PDFParseCtor = pdfParse.PDFParse || pdfParse.default || pdfParse;
+        const standardFontDataUrl = resolveStandardFontDataUrl();
+        const parser = new PDFParseCtor(new Uint8Array(dataBuffer), { standardFontDataUrl });
 
-    // Load the document via PDFParse's internal method
-    const doc = await (parser as any).load();
+        // Load the document via PDFParse's internal method
+        const doc = await (parser as any).load();
 
-    const numPages = doc.numPages;
-    const allPagesText: string[] = [];
+        const numPages = doc.numPages;
+        const allPagesText: string[] = [];
 
-    for (let pageNum = 1; pageNum <= numPages; pageNum++) {
-        const page = await doc.getPage(pageNum);
+        for (let pageNum = 1; pageNum <= numPages; pageNum++) {
+            const page = await doc.getPage(pageNum);
 
-        // Extract text content with positions
-        const textContent = await page.getTextContent();
+            // Extract text content with positions
+            const textContent = await page.getTextContent();
 
-        // Get operator list to detect drawing operations (lines/paths)
-        const operatorList = await page.getOperatorList();
+            // Get operator list to detect drawing operations (lines/paths)
+            const operatorList = await page.getOperatorList();
 
-        // Detect horizontal lines from the operator list
-        const horizontalLines = detectHorizontalLines(operatorList, page);
+            // Detect horizontal lines from the operator list
+            const horizontalLines = detectHorizontalLines(operatorList, page);
 
-        // Build text with line markers inserted at appropriate Y positions
-        const pageText = buildTextWithLineMarkers(textContent, horizontalLines);
-        allPagesText.push(pageText);
+            // Build text with line markers inserted at appropriate Y positions
+            const pageText = buildTextWithLineMarkers(textContent, horizontalLines);
+            allPagesText.push(pageText);
 
-        page.cleanup();
-    }
+            page.cleanup();
+        }
 
-    parser.destroy();
-    return allPagesText.join('\n\n[═══ PAGE BREAK ═══]\n\n');
+        parser.destroy();
+        return allPagesText.join('\n\n[═══ PAGE BREAK ═══]\n\n');
+    });
 }
 
 /**
@@ -1241,6 +1261,38 @@ function buildTextWithLineMarkers(textContent: any, horizontalLines: number[]): 
         }
     }
     return output.join('\n');
+}
+
+function resolveStandardFontDataUrl(): string {
+    try {
+        const pkgPath = require.resolve('pdfjs-dist/package.json');
+        const dir = join(dirname(pkgPath), 'standard_fonts');
+        return dir.endsWith('/') ? dir : dir + '/';
+    } catch {
+        return '';
+    }
+}
+
+function suppressPdfJsWarnings<T>(fn: () => Promise<T>): Promise<T> {
+    const originalWarn = console.warn;
+    // Some environments forward pdf.js warnings via console.error
+    const originalError = console.error;
+    const shouldSuppress = (msg: unknown) => {
+        const s = typeof msg === 'string' ? msg : (msg instanceof Error ? msg.message : String(msg));
+        return /standardFontDataUrl/.test(s) || /Please use the `legacy` build/.test(s);
+    };
+    console.warn = (...args: any[]) => {
+        if (args.length && shouldSuppress(args[0])) return;
+        originalWarn(...args);
+    };
+    console.error = (...args: any[]) => {
+        if (args.length && shouldSuppress(args[0])) return;
+        originalError(...args);
+    };
+    return fn().finally(() => {
+        console.warn = originalWarn;
+        console.error = originalError;
+    });
 }
 
 

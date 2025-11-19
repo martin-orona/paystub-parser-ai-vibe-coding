@@ -20,6 +20,13 @@
   npm run dev -- --file "data/paystubs/20250815 - Classy - Pay Statement - 20250727 - 20250809.PDF" \
     --output:csv --output:file output.csv
   ```
+- Parse multiple files and output to Excel:
+  ```bash
+  npm run dev -- --file \
+    "data/paystubs/20250703 - Classy - Pay Statement - 20250623 - 20250628.PDF" \
+    "data/paystubs/20250815 - Classy - Pay Statement - 20250727 - 20250809.PDF" \
+    --output:excel --output:file output.xlsx
+  ```
 - Parse a single file and print formatted tables to console:
   ```bash
   npm run dev -- --directory data/paystubs \
@@ -42,6 +49,7 @@
 ## CLI usage note
 
 - `--directory` is optional when `--file` includes a resolvable path (absolute or relative to the current working directory). For batch processing (multiple files and patterns), provide `--directory`.
+- `--file` accepts multiple files: `--file file1.pdf file2.pdf file3.pdf`
 
 ## Debugger/runtime PDF loading fix
 

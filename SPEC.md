@@ -39,7 +39,7 @@ Note: A fully structured typed Paystub object is not yet emitted by the CLI; `pa
 #### Parameters
 ```bash
 --directory, -d <path>    Directory containing paystub PDF files [optional]
---file <filename>         Specific file to parse (absolute, CWD-relative, or relative to --directory) [optional]
+--file <files...>         Specific file(s) to parse (absolute, CWD-relative, or relative to --directory) [optional]
 --file-pattern <regex>    Regex pattern to filter files [optional]
 --file-pattern-flags <flags>  Regex flags (e.g., 'i', 'im') [optional]
 ```
@@ -73,6 +73,10 @@ paystub-parser --directory ./data/paystubs
 # Parse a specific file (full or relative path); `--directory` optional
 paystub-parser --file "./data/paystubs/statement.pdf"
 paystub-parser --directory ./data/paystubs --file "statement.pdf"
+
+# Parse multiple specific files
+paystub-parser --file "file1.pdf" "file2.pdf" "file3.pdf"
+paystub-parser --directory ./data/paystubs --file "statement1.pdf" "statement2.pdf"
 
 # Parse with file pattern filter (exclude files with "summary" in name)
 paystub-parser -d ./data/paystubs --file-pattern "^(?!.*summary).*\.pdf$" --file-pattern-flags im

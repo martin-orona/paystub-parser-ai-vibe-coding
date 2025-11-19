@@ -1,6 +1,6 @@
 import { program } from 'commander';
 import { readdir, stat, writeFile, readFile } from 'fs/promises';
-import { join, basename, isAbsolute } from 'path';
+import { join, basename, isAbsolute, dirname } from 'path';
 import { parsePaystub, type PaystubData, loadPdfContent } from './parser';
 import { loadRules, extractPayData } from './extractor';
 import { formatPayDataAsCSV } from './output/csv';
@@ -8,7 +8,7 @@ import { writePayDataAsExcel } from './output/excel';
 
 interface CliArgs {
     directory?: string;
-    file?: string;
+    file?: string[];
     filePattern?: string;
     filePatternFlags?: string;
     inputRawPdfFile?: string; // --input:raw_pdf <path>
@@ -161,7 +161,19 @@ export async function main(args?: string[]): Promise<void> {
                     } else {
                         const Parser = pdfMod.PDFParse || pdfMod.default || pdfMod.parser || pdfMod.Parser;
                         if (!Parser) throw new Error('pdf-parse parser class not found');
-                        const parser = new Parser(new Uint8Array(buffer));
+                        // Ensure pdf.js has access to its bundled standard fonts in Node
+                        let standardFontDataUrl = '';
+                        try {
+                            const pkgPath = require.resolve('pdfjs-dist/package.json');
+                            const dir = join(dirname(pkgPath), 'standard_fonts');
+                            standardFontDataUrl = dir.endsWith('/') ? dir : dir + '/';
+                        } catch { }
+                        // Also set GlobalWorkerOptions for both pdfjs-dist entry points to be safe
+                        try {
+                            const legacy = require('pdfjs-dist/legacy/build/pdf.js');
+                            if (legacy?.GlobalWorkerOptions) legacy.GlobalWorkerOptions.standardFontDataUrl = standardFontDataUrl;
+                        } catch { }
+                        const parser = new Parser(new Uint8Array(buffer), { standardFontDataUrl });
                         const doc = await parser.load();
                         let text = '';
                         try { text = await parser.getText(); } catch { /* ignore */ }
@@ -443,7 +455,7 @@ function parseCommandLine(args: string[] | undefined): CliArgs {
         .name('paystub-parser')
         .description('Parse PDF paystubs and extract structured financial data')
         .option('-d, --directory <path>', 'Directory containing paystub PDF files (optional if --file is a full/relative path)')
-        .option('--file <filename>', 'Specific file to parse (absolute path, relative to CWD, or relative to --directory)')
+        .option('--file <files...>', 'Specific file(s) to parse (absolute path, relative to CWD, or relative to --directory)')
         .option('--input:raw_pdf <path>', 'Use previously extracted raw PDF JSON as input instead of reading PDF')
         .option('--file-pattern <regex>', 'Regex pattern to filter files')
         .option('--file-pattern-flags <flags>', 'Regex flags (e.g., "i", "im")')
@@ -499,17 +511,21 @@ function parseCommandLine(args: string[] | undefined): CliArgs {
  */
 async function getFilesToProcess(options: CliArgs): Promise<string[]> {
     // If --file is specified, resolve it intelligently
-    if (options.file) {
-        let filePath = options.file;
-        if (!isAbsolute(filePath)) {
-            // If a directory is provided, resolve relative to it; otherwise use as given (relative to CWD)
-            filePath = options.directory ? join(options.directory, filePath) : filePath;
+    if (options.file && options.file.length > 0) {
+        const resolvedFiles: string[] = [];
+        for (const file of options.file) {
+            let filePath = file;
+            if (!isAbsolute(filePath)) {
+                // If a directory is provided, resolve relative to it; otherwise use as given (relative to CWD)
+                filePath = options.directory ? join(options.directory, filePath) : filePath;
+            }
+            const fileStats = await stat(filePath).catch(() => null);
+            if (!fileStats || !fileStats.isFile()) {
+                throw new Error(`Specified file not found or not a file: ${filePath}`);
+            }
+            resolvedFiles.push(filePath);
         }
-        const fileStats = await stat(filePath).catch(() => null);
-        if (!fileStats || !fileStats.isFile()) {
-            throw new Error(`Specified file not found or not a file: ${filePath}`);
-        }
-        return [filePath];
+        return resolvedFiles;
     }
 
     // If no directory is provided, we cannot do batch processing
