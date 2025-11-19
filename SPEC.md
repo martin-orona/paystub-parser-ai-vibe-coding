@@ -9,7 +9,9 @@ src/
 ├── parser.ts          # PDF extraction, table discovery/formatting, metadata section
 ├── extractor.ts       # Regex-based field extraction using rules JSON
 ├── regex.rules.json   # Configurable regex rules for unformatted field extraction
-└── output/            # Reserved for future writers (json/csv)
+└── output/
+    ├── csv.ts         # CSV formatting utilities for pay data output
+    └── field_mappings.json  # Human-readable column names for CSV headers
 ```
 
 ## Current Capabilities
@@ -19,6 +21,7 @@ src/
 - Horizontal rule detection to isolate tables and avoid side-by-side bleed.
 - PII-safe fixture generation: output structured `raw_pdf` JSON with `pagesDetailed`, optionally omitting binary.
 - Regex-based, rules-driven field extraction from the formatted text into an unformatted JSON object.
+- CSV output: Extracted pay data can be output in CSV format with human-readable column headers from configurable field mappings.
 
 Note: A fully structured typed Paystub object is not yet emitted by the CLI; `parsePaystub()` remains a placeholder.
 
@@ -53,6 +56,7 @@ Note: A fully structured typed Paystub object is not yet emitted by the CLI; `pa
 --output:raw_pdf          Output full pdf-parse content object for test generation [optional]
 --output:raw_pdf_omit_binary  Omit binaryBase64 from raw_pdf output [optional]
 --output:unformatted      Output raw pay data object from regex extraction [optional]
+--output:csv              Output extracted pay data in CSV format (default if no output mode specified) [optional]
 --output:console          Output to console instead of/in addition to file [optional]
 --input:raw_pdf <path>    Use previously extracted raw PDF JSON as input [optional]
 ```
@@ -69,8 +73,11 @@ paystub-parser --directory ./data/paystubs --file "statement.pdf"
 # Parse with file pattern filter (exclude files with "summary" in name)
 paystub-parser -d ./data/paystubs --file-pattern "^(?!.*summary).*\.pdf$" --file-pattern-flags im
 
-# With custom parsing rules and CSV output (CSV writer TBD)
-paystub-parser -d ./data/paystubs --pay-data:regex-parsing-rules ./rules.json --format csv --output results.csv
+# Extract pay data to CSV with custom parsing rules
+paystub-parser -d ./data/paystubs --pay-data:regex-parsing-rules ./rules.json --output:csv --output:file results.csv
+
+# Extract pay data to CSV (default output mode)
+paystub-parser --file ./data/paystubs/statement.pdf --output:csv --output:console
 
 # Verbose mode
 paystub-parser -d ./data/paystubs --verbose
@@ -143,7 +150,48 @@ paystub-parser --input:raw_pdf fixture.json --output:unformatted --output:consol
 - Processes the structured data through the same table extraction logic as live PDFs
 - Enables testing with PII-scrubbed fixtures
 - Does not require `--directory`
+
+**`--output:csv` (optional)**
+- Outputs extracted pay data in CSV format with human-readable column headers
+- Default output mode when no other output mode is specified
+- Uses field mappings from `src/output/field_mappings.json` for column headers
+- Can be combined with `--output:console` or `--output:file`
+- Output includes flattened pay data: check info, earnings, taxes, deductions, and deposits
 ```
+
+## CSV Output Format
+
+When using `--output:csv`, extracted pay data is formatted as CSV with the following columns:
+
+**Column Headers** (from `src/output/field_mappings.json`):
+- File
+- Check Number
+- Check Date
+- Pay Period Start
+- Pay Period End
+- Salary
+- Net Pay
+- Federal Taxable Income
+- Hours Worked
+- Gross Earnings Hours
+- Gross Earnings Period
+- Gross Earnings Year to Date
+- Gross Earnings Regular Hourly Rate
+- Taxes Period
+- Taxes Year to Date
+- Deductions Period
+- Deductions Year to Date
+- Total Direct Deposits
+
+**Field Mappings**: The CSV formatter loads human-readable column names from `src/output/field_mappings.json`. This file maps internal field keys (e.g., `check_number`, `gross_earnings_ytd`) to display names (e.g., "Check Number", "Gross Earnings Year to Date").
+
+**Example Output**:
+```csv
+File,Check Number,Check Date,Pay Period Start,Pay Period End,Salary,Net Pay,Federal Taxable Income,Hours Worked,Gross Earnings Hours,Gross Earnings Period,Gross Earnings Year to Date,Gross Earnings Regular Hourly Rate,Taxes Period,Taxes Year to Date,Deductions Period,Deductions Year to Date,Total Direct Deposits
+statement.pdf,91786,"August 15, 2025","July 27, 2025","August 9, 2025","8,081.54","4,980.96","8,041.64",80.00,80.00,"8,120.84","28,402.92",101.0192,"2,988.75","10,255.42",151.13,453.39,"4,980.96"
+```
+
+**Customizing Column Headers**: Edit `src/output/field_mappings.json` to change column names without modifying code. The formatter includes fallback mappings if the file is missing.
 
 ## Dependencies
 
@@ -164,12 +212,19 @@ paystub-parser --input:raw_pdf fixture.json --output:unformatted --output:consol
 - PDF extraction: Implemented with table discovery/formatting and metadata section.
 - Fixtures: Implemented `--output:raw_pdf` and `--output:raw_pdf_omit_binary` for PII-safe JSON.
 - Rules-based extraction: Implemented `extractPayData()` driving `--output:unformatted` from `regex.rules.json`.
+- CSV output: Implemented with configurable field mappings for human-readable column headers.
 - Structured typed output: Pending; `parsePaystub()` is a placeholder and not wired to CLI output yet.
 
 ## Example Usage
 
 ```bash
-# Dev runner, single file relative to directory
+# Extract pay data to CSV (default output mode)
+npm run dev -- --file "data/paystubs/statement.pdf" --output:csv --output:console
+
+# Extract pay data to CSV file
+npm run dev -- --file "data/paystubs/statement.pdf" --output:csv --output:file results.csv
+
+# Dev runner, single file relative to directory with formatted tables
 npm run dev -- --directory data/paystubs --file "20250703 - Classy - Pay Statement - 20250623 - 20250628.PDF" --output:unprocessed_text --output:console
 
 # From a pre-scrubbed fixture, print unformatted fields derived by regex rules

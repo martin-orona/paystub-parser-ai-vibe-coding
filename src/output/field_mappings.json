@@ -1,0 +1,20 @@
+{
+    "file": "File",
+    "check_number": "Check Number",
+    "check_date": "Check Date",
+    "pay_period_start": "Pay Period Start",
+    "pay_period_end": "Pay Period End",
+    "salary": "Salary",
+    "net_pay": "Net Pay",
+    "fed_tax_income": "Federal Taxable Income",
+    "hours_worked": "Hours Worked",
+    "gross_earnings_hours": "Gross Earnings Hours",
+    "gross_earnings_regular_rate": "Gross Earnings Regular Hourly Rate",
+    "gross_earnings_period": "Gross Earnings Period",
+    "gross_earnings_ytd": "Gross Earnings Year to Date",
+    "taxes_period": "Taxes Period",
+    "taxes_ytd": "Taxes Year to Date",
+    "deductions_period": "Deductions Period",
+    "deductions_ytd": "Deductions Year to Date",
+    "deposits_total": "Total Direct Deposits"
+}

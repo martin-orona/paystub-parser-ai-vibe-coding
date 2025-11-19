@@ -3,6 +3,7 @@ import { readdir, stat, writeFile, readFile } from 'fs/promises';
 import { join, basename, isAbsolute } from 'path';
 import { parsePaystub, type PaystubData, loadPdfContent } from './parser';
 import { loadRules, extractPayData } from './extractor';
+import { formatPayDataAsCSV } from './output/csv';
 
 interface CliArgs {
     directory?: string;
@@ -11,13 +12,13 @@ interface CliArgs {
     filePatternFlags?: string;
     inputRawPdfFile?: string; // --input:raw_pdf <path>
     payDataRegexParsingRules?: string;
-    format: 'json' | 'csv';
     output?: string;
     outputFile?: string; // --output:file <path|name>
     outputRawText?: boolean; // --output:raw_text
     outputUnprocessedText?: boolean; // --output:unprocessed_text
     outputUnformatted?: boolean; // --output:unformatted
     outputConsole?: boolean; // --output:console
+    outputCsv?: boolean; // --output:csv
     outputRawPdf?: boolean; // --output:raw_pdf
     outputRawPdfOmitBinary?: boolean; // --output:raw_pdf:omit-binary
     verbose: boolean;
@@ -123,6 +124,7 @@ export async function main(args?: string[]): Promise<void> {
                         } else if (options.outputUnformatted && rules) {
                             const extractedData = extractPayData(text, rules, options.verbose);
                             unformattedDataList.push({ file: basename(filePath), data: extractedData });
+                            extractedDataList.push({ file: basename(filePath), data: extractedData });
                             if (options.verbose) {
                                 console.log('\n--- Extracted Pay Data (Unformatted) ---');
                                 console.log(JSON.stringify(extractedData, null, 2));
@@ -268,6 +270,7 @@ export async function main(args?: string[]): Promise<void> {
                         if (rules) {
                             const extractedData = extractPayData(text, rules, options.verbose);
                             unformattedDataList.push({ file: basename(filePath), data: extractedData });
+                            extractedDataList.push({ file: basename(filePath), data: extractedData });
 
                             // Output to console for debugging
                             if (options.verbose) {
@@ -362,10 +365,40 @@ export async function main(args?: string[]): Promise<void> {
                 await writeFile(resolvedPath, content, 'utf8');
                 console.log(`\nUnformatted pay data written to: ${resolvedPath}`);
             }
+        } else if (extractedDataList.length > 0) {
+            // Output extracted pay data in requested format (CSV or JSON)
+            if (options.outputCsv) {
+                const csvContent = formatPayDataAsCSV(extractedDataList, true);
+                if (options.outputConsole) {
+                    console.log('\n--- Pay Data CSV Start ---');
+                    console.log(csvContent);
+                    console.log('--- Pay Data CSV End ---');
+                } else {
+                    const targetName = options.outputFile || options.output || 'output.csv';
+                    const resolvedPath = resolveOutputPath(targetName, options.directory);
+                    await writeFile(resolvedPath, csvContent, 'utf8');
+                    console.log(`\nPay data CSV written to: ${resolvedPath}`);
+                }
+            } else {
+                // JSON format (when outputCsv is explicitly set to false)
+                const content = extractedDataList.length === 1
+                    ? JSON.stringify(extractedDataList[0].data, null, 2)
+                    : extractedDataList.map(ed => `===== ${ed.file} =====\n${JSON.stringify(ed.data, null, 2)}`).join('\n\n');
+                if (options.outputConsole) {
+                    console.log('\n--- Pay Data JSON Start ---');
+                    console.log(content);
+                    console.log('--- Pay Data JSON End ---');
+                } else {
+                    const targetName = options.outputFile || options.output || 'output.json';
+                    const resolvedPath = resolveOutputPath(targetName, options.directory);
+                    await writeFile(resolvedPath, content, 'utf8');
+                    console.log(`\nPay data JSON written to: ${resolvedPath}`);
+                }
+            }
         }
 
         // Summary (structured parse currently not implemented, so results may be empty)
-        console.log(`\nProcessed ${options.outputRawPdf ? rawPdfObjects.length : options.outputRawText ? rawTexts.length : options.outputUnprocessedText ? unprocessedTexts.length : options.outputUnformatted ? unformattedDataList.length : results.length} of ${filesToProcess.length} file(s)`);
+        console.log(`\nProcessed ${options.outputRawPdf ? rawPdfObjects.length : options.outputRawText ? rawTexts.length : options.outputUnprocessedText ? unprocessedTexts.length : options.outputUnformatted ? unformattedDataList.length : extractedDataList.length || results.length} of ${filesToProcess.length} file(s)`);
 
     } catch (error) {
         console.error('Error:', error instanceof Error ? error.message : String(error));
@@ -411,7 +444,7 @@ function parseCommandLine(args: string[] | undefined): CliArgs {
         .option('--output:unprocessed_text', 'Output parsed table text without regex extraction', false)
         .option('--output:unformatted', 'Output raw pay data object from regex extraction (unformatted)', false)
         .option('--output:console', 'Output raw parsed PDF text or raw PDF object to console instead of file', false)
-        .option('-f, --format <type>', 'Output format (json|csv)', 'json')
+        .option('--output:csv', 'Output extracted pay data in CSV format (default if no output mode specified)', false)
         .option('-o, --output <path>', 'Output file path')
         .option('-v, --verbose', 'Verbose logging', false)
         .option('--continue', 'Continue on errors during batch processing', false);
@@ -429,10 +462,19 @@ function parseCommandLine(args: string[] | undefined): CliArgs {
         outputUnprocessedText: rawOpts['output:unprocessed_text'] ?? rawOpts.outputUnprocessedText ?? false,
         outputUnformatted: rawOpts['output:unformatted'] ?? rawOpts.outputUnformatted ?? false,
         outputConsole: rawOpts['output:console'] ?? rawOpts.outputConsole ?? false,
+        outputCsv: rawOpts['output:csv'] ?? rawOpts.outputCsv ?? false,
         outputRawPdf: rawOpts['output:raw_pdf'] ?? rawOpts.outputRawPdf ?? false,
         outputRawPdfOmitBinary: rawOpts['output:raw_pdf_omit_binary'] ?? rawOpts.outputRawPdfOmitBinary ?? false,
         inputRawPdfFile: rawOpts['input:raw_pdf'] ?? rawOpts.inputRawPdf ?? undefined,
     } as CliArgs;
+
+    // If no specific output mode is specified, default to CSV format
+    const hasOutputMode = options.outputRawPdf || options.outputRawText ||
+        options.outputUnprocessedText || options.outputUnformatted || options.outputCsv;
+    if (!hasOutputMode) {
+        options.outputCsv = true;
+    }
+
     return options;
 }
 

@@ -1,5 +1,15 @@
 ## Quick Start
 
+- Extract pay data to CSV (default output format):
+  ```bash
+  npm run dev -- --file "data/paystubs/20250815 - Classy - Pay Statement - 20250727 - 20250809.PDF" \
+    --output:csv --output:console
+  ```
+- Extract pay data to CSV file:
+  ```bash
+  npm run dev -- --file "data/paystubs/20250815 - Classy - Pay Statement - 20250727 - 20250809.PDF" \
+    --output:csv --output:file output.csv
+  ```
 - Parse a single file and print formatted tables to console:
   ```bash
   npm run dev -- --directory data/paystubs \
