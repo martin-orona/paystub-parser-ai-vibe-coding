@@ -86,6 +86,20 @@ Notes:
 
 This approach keeps changes minimal and contained to `src/parser.ts`, ensuring PDF text extraction works reliably during development and debugging.
 
+## PDF.js Legacy Build & Font Warning Fix (2025-11)
+
+- The parser now **only uses the legacy pdfjs-dist build** (`pdfjs-dist/legacy/build/pdf.js`) for all PDF parsing. This eliminates the warning:
+  > Please use the `legacy` build in Node.js environments.
+- The `standardFontDataUrl` is set **only** on the legacy build's `GlobalWorkerOptions`.
+- The default (non-legacy) pdfjs-dist entry is never required, so no legacy warning is triggered.
+- A suppression wrapper is in place to filter out any remaining `standardFontDataUrl` or legacy build warnings from pdf.js, ensuring a clean console for users.
+- These changes are implemented in both `src/parser.ts` and the CLI's raw PDF path in `src/index.ts`.
+
+**User impact:**
+- Users will no longer see font or legacy build warnings when running the CLI, regardless of environment (Node, tsx, VS Code debug, etc).
+- No CLI flags are needed for this behavior; it is always on.
+- All PDF parsing and extraction features remain unchanged and stable.
+
 ## Text item delimiter
 
 PDF text content is composed of many small text items that can be positioned close together. By default, extracting text can produce squashed output like "GrossPay1234.56" where separate items run together.

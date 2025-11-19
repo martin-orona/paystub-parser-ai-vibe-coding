@@ -359,6 +359,29 @@ const parser = new PDFParseCtor(new Uint8Array(dataBuffer));
 
 **Note**: Warnings like `UnknownErrorException: Ensure that the standardFontDataUrl API parameter is provided` are emitted by `pdfjs-dist` and are benign for text extraction purposes.
 
+### PDF.js Legacy Build and Font Data Configuration (2025-11)
+
+#### Node.js Compatibility and Warning Elimination
+- The parser now **only requires and configures the legacy pdfjs-dist build** (`pdfjs-dist/legacy/build/pdf.js`) for all PDF parsing operations. This eliminates the warning:
+  > Please use the `legacy` build in Node.js environments.
+- The `standardFontDataUrl` is set **only** on the legacy build's `GlobalWorkerOptions`.
+- The default (non-legacy) pdfjs-dist entry is never required, so no legacy warning is triggered.
+- A suppression wrapper is in place to filter out any remaining `standardFontDataUrl` or legacy build warnings from pdf.js, ensuring a clean console for users.
+- These changes are implemented in both `src/parser.ts` and the CLI's raw PDF path in `src/index.ts`.
+
+#### User Impact
+- Users will no longer see font or legacy build warnings when running the CLI, regardless of environment (Node, tsx, VS Code debug, etc).
+- No CLI flags are needed for this behavior; it is always on.
+- All PDF parsing and extraction features remain unchanged and stable.
+
+#### Implementation Summary
+- See `src/parser.ts` for:
+  - Only requiring `pdfjs-dist/legacy/build/pdf.js` for font config
+  - Setting `GlobalWorkerOptions.standardFontDataUrl` on the legacy build
+  - Suppression of known noisy pdf.js warnings
+- See `src/index.ts` for:
+  - Raw PDF path also configures only the legacy build
+
 ### Text Item Delimiting
 
 PDF text content consists of many small text items positioned close together. Without delimiters, extraction produces squashed output like "GrossPay1234.56". 
