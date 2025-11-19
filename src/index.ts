@@ -4,6 +4,7 @@ import { join, basename, isAbsolute } from 'path';
 import { parsePaystub, type PaystubData, loadPdfContent } from './parser';
 import { loadRules, extractPayData } from './extractor';
 import { formatPayDataAsCSV } from './output/csv';
+import { writePayDataAsExcel } from './output/excel';
 
 interface CliArgs {
     directory?: string;
@@ -20,6 +21,7 @@ interface CliArgs {
     outputConsole?: boolean; // --output:console
     outputCsv?: boolean; // --output:csv
     outputJson?: boolean; // --output:json
+    outputExcel?: boolean; // --output:excel
     outputRawPdf?: boolean; // --output:raw_pdf
     outputRawPdfOmitBinary?: boolean; // --output:raw_pdf:omit-binary
     verbose: boolean;
@@ -395,6 +397,16 @@ export async function main(args?: string[]): Promise<void> {
                     await writeFile(resolvedPath, content, 'utf8');
                     console.log(`\nPay data JSON written to: ${resolvedPath}`);
                 }
+            } else if (options.outputExcel) {
+                // Excel format
+                if (options.outputConsole) {
+                    console.warn('\nWarning: --output:excel cannot be used with --output:console (Excel files must be written to disk)');
+                    console.log('Writing to default file: output.xlsx');
+                }
+                const targetName = options.outputFile || options.output || 'output.xlsx';
+                const resolvedPath = resolveOutputPath(targetName, options.directory);
+                writePayDataAsExcel(extractedDataList, resolvedPath);
+                console.log(`\nPay data Excel file written to: ${resolvedPath}`);
             }
         }
 
@@ -438,7 +450,7 @@ function parseCommandLine(args: string[] | undefined): CliArgs {
         .option('--pay-data:regex-parsing-rules <path>', 'JSON file with regex parsing rules', 'src/regex.rules.json')
         .option('--pdf-content:include-horizontal-lines', 'Include horizontal line markers in extracted text', false)
         .option('--pdf-content:raw-text', 'Use pdf-parse default text extraction (no custom grouping)', false)
-        .option('--output:file <path>', 'Output file path/name for raw or structured data (defaults to output.json)', 'output.json')
+        .option('--output:file <path>', 'Output file path/name for raw or structured data')
         .option('--output:raw_text', 'Write raw parsed PDF text to output file (no data filtering)', false)
         .option('--output:raw_pdf', 'Output full pdf-parse content object (metadata + text) for test generation', false)
         .option('--output:raw_pdf_omit_binary', 'Omit binaryBase64 from raw_pdf output (keeps only structured data)', false)
@@ -447,6 +459,7 @@ function parseCommandLine(args: string[] | undefined): CliArgs {
         .option('--output:console', 'Output raw parsed PDF text or raw PDF object to console instead of file', false)
         .option('--output:csv', 'Output extracted pay data in CSV format (default if no output mode specified)', false)
         .option('--output:json', 'Output extracted pay data in JSON format', false)
+        .option('--output:excel', 'Output extracted pay data in Excel (.xlsx) format', false)
         .option('-o, --output <path>', 'Output file path')
         .option('-v, --verbose', 'Verbose logging', false)
         .option('--continue', 'Continue on errors during batch processing', false);
@@ -466,6 +479,7 @@ function parseCommandLine(args: string[] | undefined): CliArgs {
         outputConsole: rawOpts['output:console'] ?? rawOpts.outputConsole ?? false,
         outputCsv: rawOpts['output:csv'] ?? rawOpts.outputCsv ?? false,
         outputJson: rawOpts['output:json'] ?? rawOpts.outputJson ?? false,
+        outputExcel: rawOpts['output:excel'] ?? rawOpts.outputExcel ?? false,
         outputRawPdf: rawOpts['output:raw_pdf'] ?? rawOpts.outputRawPdf ?? false,
         outputRawPdfOmitBinary: rawOpts['output:raw_pdf_omit_binary'] ?? rawOpts.outputRawPdfOmitBinary ?? false,
         inputRawPdfFile: rawOpts['input:raw_pdf'] ?? rawOpts.inputRawPdf ?? undefined,
@@ -474,12 +488,10 @@ function parseCommandLine(args: string[] | undefined): CliArgs {
     // If no specific output mode is specified, default to CSV format
     const hasOutputMode = options.outputRawPdf || options.outputRawText ||
         options.outputUnprocessedText || options.outputUnformatted ||
-        options.outputCsv || options.outputJson;
+        options.outputCsv || options.outputJson || options.outputExcel;
     if (!hasOutputMode) {
         options.outputCsv = true;
-    }
-
-    return options;
+    } return options;
 }
 
 /**

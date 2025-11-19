@@ -10,6 +10,11 @@
   npm run dev -- --file "data/paystubs/20250815 - Classy - Pay Statement - 20250727 - 20250809.PDF" \
     --output:json --output:console
   ```
+- Extract pay data to Excel:
+  ```bash
+  npm run dev -- --file "data/paystubs/20250815 - Classy - Pay Statement - 20250727 - 20250809.PDF" \
+    --output:excel --output:file output.xlsx
+  ```
 - Extract pay data to CSV file:
   ```bash
   npm run dev -- --file "data/paystubs/20250815 - Classy - Pay Statement - 20250727 - 20250809.PDF" \

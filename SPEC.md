@@ -11,7 +11,8 @@ src/
 ├── regex.rules.json   # Configurable regex rules for unformatted field extraction
 └── output/
     ├── csv.ts         # CSV formatting utilities for pay data output
-    └── field_mappings.json  # Human-readable column names for CSV headers
+    ├── excel.ts       # Excel formatting utilities for pay data output
+    └── field_mappings.json  # Human-readable column names for CSV/Excel headers
 ```
 
 ## Current Capabilities
@@ -22,6 +23,7 @@ src/
 - PII-safe fixture generation: output structured `raw_pdf` JSON with `pagesDetailed`, optionally omitting binary.
 - Regex-based, rules-driven field extraction from the formatted text into an unformatted JSON object.
 - CSV output: Extracted pay data can be output in CSV format with human-readable column headers from configurable field mappings.
+- Excel output: Extracted pay data can be output in Excel (.xlsx) format using the same field mappings as CSV.
 
 Note: A fully structured typed Paystub object is not yet emitted by the CLI; `parsePaystub()` remains a placeholder.
 
@@ -58,6 +60,7 @@ Note: A fully structured typed Paystub object is not yet emitted by the CLI; `pa
 --output:unformatted      Output raw pay data object from regex extraction [optional]
 --output:csv              Output extracted pay data in CSV format (default if no output mode specified) [optional]
 --output:json             Output extracted pay data in JSON format [optional]
+--output:excel            Output extracted pay data in Excel (.xlsx) format [optional]
 --output:console          Output to console instead of/in addition to file [optional]
 --input:raw_pdf <path>    Use previously extracted raw PDF JSON as input [optional]
 ```
@@ -82,6 +85,9 @@ paystub-parser --file ./data/paystubs/statement.pdf --output:csv --output:consol
 
 # Extract pay data to JSON
 paystub-parser --file ./data/paystubs/statement.pdf --output:json --output:console
+
+# Extract pay data to Excel
+paystub-parser --file ./data/paystubs/statement.pdf --output:excel --output:file results.xlsx
 
 # Verbose mode
 paystub-parser -d ./data/paystubs --verbose
@@ -167,6 +173,13 @@ paystub-parser --input:raw_pdf fixture.json --output:unformatted --output:consol
 - Preserves nested structure of pay data (check, gross_earnings, taxes, deductions, deposits)
 - Can be combined with `--output:console` or `--output:file`
 - For single files, outputs the data object directly; for multiple files, outputs an array
+
+**`--output:excel` (optional)**
+- Outputs extracted pay data in Excel (.xlsx) format
+- Uses field mappings from `src/output/field_mappings.json` for column headers (same as CSV)
+- Must be combined with `--output:file` (Excel files cannot be output to console)
+- Default output file: `output.xlsx`
+- Includes all flattened pay data fields with automatic column width sizing
 ```
 
 ## CSV Output Format
@@ -208,6 +221,7 @@ statement.pdf,91786,"August 15, 2025","July 27, 2025","August 9, 2025","8,081.54
 ### Core
 - `pdf-parse` - PDF text extraction
 - `commander` - CLI argument parsing
+- `xlsx` (SheetJS) - Excel file generation
 - `zod` - Runtime type validation
 
 ### Development
@@ -223,6 +237,7 @@ statement.pdf,91786,"August 15, 2025","July 27, 2025","August 9, 2025","8,081.54
 - Fixtures: Implemented `--output:raw_pdf` and `--output:raw_pdf_omit_binary` for PII-safe JSON.
 - Rules-based extraction: Implemented `extractPayData()` driving `--output:unformatted` from `regex.rules.json`.
 - CSV output: Implemented with configurable field mappings for human-readable column headers.
+- Excel output: Implemented using SheetJS with same field mappings as CSV.
 - Structured typed output: Pending; `parsePaystub()` is a placeholder and not wired to CLI output yet.
 
 ## Example Usage
@@ -236,6 +251,9 @@ npm run dev -- --file "data/paystubs/statement.pdf" --output:csv --output:file r
 
 # Extract pay data to JSON
 npm run dev -- --file "data/paystubs/statement.pdf" --output:json --output:console
+
+# Extract pay data to Excel
+npm run dev -- --file "data/paystubs/statement.pdf" --output:excel --output:file results.xlsx
 
 # Dev runner, single file relative to directory with formatted tables
 npm run dev -- --directory data/paystubs --file "20250703 - Classy - Pay Statement - 20250623 - 20250628.PDF" --output:unprocessed_text --output:console
