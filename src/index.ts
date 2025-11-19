@@ -150,117 +150,137 @@ export async function main(args?: string[]): Promise<void> {
                     const buffer = await readFile(filePath);
                     // eslint-disable-next-line @typescript-eslint/no-var-requires
                     const pdfMod: any = require('pdf-parse');
+                    // Ensure pdf.js has access to its bundled standard fonts in Node for all code paths
+                    let standardFontDataUrl = '';
+                    try {
+                        const pkgPath = require.resolve('pdfjs-dist/package.json');
+                        const dir = join(dirname(pkgPath), 'standard_fonts');
+                        standardFontDataUrl = dir.endsWith('/') ? dir : dir + '/';
+                    } catch { }
+                    // Try to set GlobalWorkerOptions on both modern and legacy builds
+                    try {
+                        const modern = require('pdfjs-dist/build/pdf.js');
+                        if (modern?.GlobalWorkerOptions) modern.GlobalWorkerOptions.standardFontDataUrl = standardFontDataUrl;
+                    } catch { }
+                    try {
+                        const legacy = require('pdfjs-dist/legacy/build/pdf.js');
+                        if (legacy?.GlobalWorkerOptions) legacy.GlobalWorkerOptions.standardFontDataUrl = standardFontDataUrl;
+                    } catch { }
                     let fullObj: any;
-                    if (typeof pdfMod === 'function') {
-                        fullObj = await pdfMod(buffer);
-                        // augment with original binary
-                        fullObj.binaryBase64 = buffer.toString('base64');
-                    } else if (typeof pdfMod.default === 'function') {
-                        fullObj = await pdfMod.default(buffer);
-                        fullObj.binaryBase64 = buffer.toString('base64');
-                    } else {
-                        const Parser = pdfMod.PDFParse || pdfMod.default || pdfMod.parser || pdfMod.Parser;
-                        if (!Parser) throw new Error('pdf-parse parser class not found');
-                        // Ensure pdf.js has access to its bundled standard fonts in Node
-                        let standardFontDataUrl = '';
+                    // Temporarily suppress noisy pdf.js warnings about standardFontDataUrl
+                    const originalWarn = console.warn;
+                    console.warn = (...args: unknown[]) => {
                         try {
-                            const pkgPath = require.resolve('pdfjs-dist/package.json');
-                            const dir = join(dirname(pkgPath), 'standard_fonts');
-                            standardFontDataUrl = dir.endsWith('/') ? dir : dir + '/';
-                        } catch { }
-                        // Also set GlobalWorkerOptions for both pdfjs-dist entry points to be safe
-                        try {
-                            const legacy = require('pdfjs-dist/legacy/build/pdf.js');
-                            if (legacy?.GlobalWorkerOptions) legacy.GlobalWorkerOptions.standardFontDataUrl = standardFontDataUrl;
-                        } catch { }
-                        const parser = new Parser(new Uint8Array(buffer), { standardFontDataUrl });
-                        const doc = await parser.load();
-                        let text = '';
-                        try { text = await parser.getText(); } catch { /* ignore */ }
-                        let info: any = {};
-                        try { info = await parser.getInfo(); } catch { /* ignore */ }
-                        const numpages = (doc as any).numPages ?? info?.numpages ?? undefined;
-                        const pagesDetailed: Array<any> = [];
-                        const detectHorizontalRulesWithRangesLocal = (operatorList: any): Array<{ y: number; x1: number; x2: number }> => {
-                            const rules: Array<{ y: number; x1: number; x2: number }> = [];
-                            const ops = operatorList.fnArray;
-                            const args = operatorList.argsArray;
-                            let prevX: number | null = null;
-                            let prevY: number | null = null;
-                            for (let i = 0; i < ops.length; i++) {
-                                const opArgs = args[i] || [];
-                                if (opArgs.length === 4) {
-                                    const [x, y, w, h] = opArgs;
-                                    if ([x, y, w, h].every((v: any) => typeof v === 'number')) {
-                                        if (Math.abs(h) < 5 && Math.abs(w) > 50) {
-                                            const x1 = Math.min(x, x + w);
-                                            const x2 = Math.max(x, x + w);
-                                            rules.push({ y, x1, x2 });
+                            const msg = args && args.length > 0 ? String(args[0]) : '';
+                            if (/standardFontDataUrl|UnknownErrorException/i.test(msg)) {
+                                return; // suppress
+                            }
+                        } catch { /* ignore */ }
+                        // pass through other warnings
+                        return (originalWarn as any)(...args);
+                    };
+                    try {
+                        if (typeof pdfMod === 'function') {
+                            fullObj = await pdfMod(buffer);
+                            // augment with original binary
+                            fullObj.binaryBase64 = buffer.toString('base64');
+                        } else if (typeof pdfMod.default === 'function') {
+                            fullObj = await pdfMod.default(buffer);
+                            fullObj.binaryBase64 = buffer.toString('base64');
+                        } else {
+                            const Parser = pdfMod.PDFParse || pdfMod.default || pdfMod.parser || pdfMod.Parser;
+                            if (!Parser) throw new Error('pdf-parse parser class not found');
+                            const parser = new Parser(new Uint8Array(buffer), { standardFontDataUrl });
+                            const doc = await parser.load();
+                            let text = '';
+                            try { text = await parser.getText(); } catch { /* ignore */ }
+                            let info: any = {};
+                            try { info = await parser.getInfo(); } catch { /* ignore */ }
+                            const numpages = (doc as any).numPages ?? info?.numpages ?? undefined;
+                            const pagesDetailed: Array<any> = [];
+                            const detectHorizontalRulesWithRangesLocal = (operatorList: any): Array<{ y: number; x1: number; x2: number }> => {
+                                const rules: Array<{ y: number; x1: number; x2: number }> = [];
+                                const ops = operatorList.fnArray;
+                                const args = operatorList.argsArray;
+                                let prevX: number | null = null;
+                                let prevY: number | null = null;
+                                for (let i = 0; i < ops.length; i++) {
+                                    const opArgs = args[i] || [];
+                                    if (opArgs.length === 4) {
+                                        const [x, y, w, h] = opArgs;
+                                        if ([x, y, w, h].every((v: any) => typeof v === 'number')) {
+                                            if (Math.abs(h) < 5 && Math.abs(w) > 50) {
+                                                const x1 = Math.min(x, x + w);
+                                                const x2 = Math.max(x, x + w);
+                                                rules.push({ y, x1, x2 });
+                                            }
                                         }
                                     }
-                                }
-                                if (opArgs.length === 2 && typeof opArgs[0] === 'number' && typeof opArgs[1] === 'number') {
-                                    const x2 = opArgs[0];
-                                    const y2 = opArgs[1];
-                                    if (prevX !== null && prevY !== null) {
-                                        if (Math.abs(y2 - prevY) < 1 && Math.abs(x2 - prevX) > 50) {
-                                            const x1 = Math.min(prevX, x2);
-                                            const xMax = Math.max(prevX, x2);
-                                            rules.push({ y: prevY, x1, x2: xMax });
+                                    if (opArgs.length === 2 && typeof opArgs[0] === 'number' && typeof opArgs[1] === 'number') {
+                                        const x2 = opArgs[0];
+                                        const y2 = opArgs[1];
+                                        if (prevX !== null && prevY !== null) {
+                                            if (Math.abs(y2 - prevY) < 1 && Math.abs(x2 - prevX) > 50) {
+                                                const x1 = Math.min(prevX, x2);
+                                                const xMax = Math.max(prevX, x2);
+                                                rules.push({ y: prevY, x1, x2: xMax });
+                                            }
                                         }
+                                        prevX = x2;
+                                        prevY = y2;
                                     }
-                                    prevX = x2;
-                                    prevY = y2;
                                 }
-                            }
-                            rules.sort((a, b) => b.y - a.y || a.x1 - b.x1);
-                            const deduped: Array<{ y: number; x1: number; x2: number }> = [];
-                            for (const r of rules) {
-                                const last = deduped[deduped.length - 1];
-                                if (!last || Math.abs(last.y - r.y) > 2 || Math.abs(last.x1 - r.x1) > 2 || Math.abs(last.x2 - r.x2) > 2) {
-                                    deduped.push(r);
+                                rules.sort((a, b) => b.y - a.y || a.x1 - b.x1);
+                                const deduped: Array<{ y: number; x1: number; x2: number }> = [];
+                                for (const r of rules) {
+                                    const last = deduped[deduped.length - 1];
+                                    if (!last || Math.abs(last.y - r.y) > 2 || Math.abs(last.x1 - r.x1) > 2 || Math.abs(last.x2 - r.x2) > 2) {
+                                        deduped.push(r);
+                                    }
                                 }
+                                return deduped;
+                            };
+                            const numPagesInt = (doc as any).numPages || 0;
+                            for (let p = 1; p <= numPagesInt; p++) {
+                                const page = await doc.getPage(p);
+                                const [textContent, operatorList] = await Promise.all([
+                                    page.getTextContent(),
+                                    page.getOperatorList(),
+                                ]);
+                                const viewport = page.getViewport({ scale: 1 });
+                                const rules = detectHorizontalRulesWithRangesLocal(operatorList);
+                                const pageStyles = (textContent as any).styles || {};
+                                const items = (textContent.items || []).map((it: any) => {
+                                    const tr = it.transform || [];
+                                    const style = pageStyles[it.fontName] || {};
+                                    const styleFamily = style.fontFamily as string | undefined;
+                                    const styleWeight = style.fontWeight as number | string | undefined;
+                                    const isBold = Boolean(
+                                        (styleFamily && /bold/i.test(styleFamily)) ||
+                                        (typeof styleWeight === 'number' && styleWeight >= 600) ||
+                                        (typeof styleWeight === 'string' && /(bold|[6-9]00)/i.test(styleWeight))
+                                    );
+                                    return {
+                                        str: it.str,
+                                        x: tr[4],
+                                        y: tr[5],
+                                        fontName: it.fontName,
+                                        width: it.width,
+                                        height: it.height,
+                                        fontSize: it.height,
+                                        styleFamily,
+                                        isBold,
+                                    };
+                                });
+                                pagesDetailed.push({ number: p, width: viewport.width, height: viewport.height, textItems: items, horizontalRules: rules, styles: pageStyles });
                             }
-                            return deduped;
-                        };
-                        const numPagesInt = (doc as any).numPages || 0;
-                        for (let p = 1; p <= numPagesInt; p++) {
-                            const page = await doc.getPage(p);
-                            const [textContent, operatorList] = await Promise.all([
-                                page.getTextContent(),
-                                page.getOperatorList(),
-                            ]);
-                            const viewport = page.getViewport({ scale: 1 });
-                            const rules = detectHorizontalRulesWithRangesLocal(operatorList);
-                            const pageStyles = (textContent as any).styles || {};
-                            const items = (textContent.items || []).map((it: any) => {
-                                const tr = it.transform || [];
-                                const style = pageStyles[it.fontName] || {};
-                                const styleFamily = style.fontFamily as string | undefined;
-                                const styleWeight = style.fontWeight as number | string | undefined;
-                                const isBold = Boolean(
-                                    (styleFamily && /bold/i.test(styleFamily)) ||
-                                    (typeof styleWeight === 'number' && styleWeight >= 600) ||
-                                    (typeof styleWeight === 'string' && /(bold|[6-9]00)/i.test(styleWeight))
-                                );
-                                return {
-                                    str: it.str,
-                                    x: tr[4],
-                                    y: tr[5],
-                                    fontName: it.fontName,
-                                    width: it.width,
-                                    height: it.height,
-                                    fontSize: it.height,
-                                    styleFamily,
-                                    isBold,
-                                };
-                            });
-                            pagesDetailed.push({ number: p, width: viewport.width, height: viewport.height, textItems: items, horizontalRules: rules, styles: pageStyles });
+                            // Conditionally include binaryBase64 based on flag
+                            fullObj = options.outputRawPdfOmitBinary
+                                ? { numpages, info, text, pagesDetailed }
+                                : { numpages, info, text, pagesDetailed, binaryBase64: buffer.toString('base64') };
                         }
-                        // Conditionally include binaryBase64 based on flag
-                        fullObj = options.outputRawPdfOmitBinary
-                            ? { numpages, info, text, pagesDetailed }
-                            : { numpages, info, text, pagesDetailed, binaryBase64: buffer.toString('base64') };
+                    } finally {
+                        console.warn = originalWarn;
                     }
                     rawPdfObjects.push({ file: basename(filePath), data: fullObj });
                 } else {
@@ -496,6 +516,11 @@ function parseCommandLine(args: string[] | undefined): CliArgs {
         outputRawPdfOmitBinary: rawOpts['output:raw_pdf_omit_binary'] ?? rawOpts.outputRawPdfOmitBinary ?? false,
         inputRawPdfFile: rawOpts['input:raw_pdf'] ?? rawOpts.inputRawPdf ?? undefined,
     } as CliArgs;
+
+    // If user requests omit-binary for raw PDF, imply raw PDF output mode
+    if (options.outputRawPdfOmitBinary && !options.outputRawPdf) {
+        options.outputRawPdf = true;
+    }
 
     // If no specific output mode is specified, default to CSV format
     const hasOutputMode = options.outputRawPdf || options.outputRawText ||
