@@ -25,7 +25,7 @@ Decision checklist (run before any change)
 - [ ] Ambiguities were clarified, or I left a concise question instead of assuming.
 
 ## Project Overview
-A TypeScript CLI tool for parsing PDF paystubs from a specific employer ("Classy") and extracting structured financial data. The project is in early development stage with specifications defined but core implementation pending.
+A TypeScript CLI tool for parsing PDF paystubs from a specific employer and extracting structured financial data. The project is in early development stage with specifications defined but core implementation pending.
 
 ## Architecture & Structure
 
@@ -72,7 +72,7 @@ A TypeScript CLI tool for parsing PDF paystubs from a specific employer ("Classy
 npm run dev -- --directory data/paystubs
 
 # Single file
-npm run dev -- --directory data/paystubs --file "20250703 - Classy - Pay Statement - 20250623 - 20250628.PDF"
+npm run dev -- --directory data/paystubs --file "20250703 - Pay Statement - 20250623 - 20250628.PDF"
 
 # Exclude summaries (critical pattern)
 npm run dev -- -d data/paystubs --file-pattern "^(?!.*summary).*\.pdf$" --file-pattern-flags im
@@ -87,7 +87,7 @@ npm run dev -- -d data/paystubs --file-pattern "^(?!.*summary).*\.pdf$" --file-p
 
 ### Debugging
 - VS Code launch config exists: "Process Paystubs" configuration
-- Pre-configured with test file: `20250703 - Classy - Pay Statement - 20250623 - 20250628.PDF`
+- Pre-configured with test file: `20250703 - Pay Statement - 20250623 - 20250628.PDF`
 - References non-existent `src/regex.rules.json` file (to be created)
 
 ### TypeScript Configuration

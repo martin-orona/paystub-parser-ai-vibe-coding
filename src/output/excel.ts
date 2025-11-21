@@ -116,6 +116,7 @@ export function writePayDataAsExcel(
         rows.push(row);
     }
 
+    // Data is already sorted by index.ts before reaching this function
     // Combine headers and data rows
     const sheetData = [headers, ...rows];
 

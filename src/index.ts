@@ -1204,6 +1204,24 @@ export async function main(args?: string[]): Promise<void> {
                 console.log(`\nUnformatted pay data written to: ${resolvedPath}`);
             }
         } else if (extractedDataList.length > 0) {
+            // Sort extracted data by check date (descending) and check number (descending)
+            // Most recent date first, then higher check number first
+            extractedDataList.sort((a, b) => {
+                // Parse check dates (format: "July 3, 2025" etc)
+                const dateA = a.data.check?.check_date ? new Date(a.data.check.check_date) : new Date(0);
+                const dateB = b.data.check?.check_date ? new Date(b.data.check.check_date) : new Date(0);
+
+                // Sort by date descending (most recent first)
+                if (dateA.getTime() !== dateB.getTime()) {
+                    return dateB.getTime() - dateA.getTime();
+                }
+
+                // If dates are equal, sort by check number descending (higher numbers first)
+                const checkNumA = parseInt(a.data.check?.check_number || '0', 10);
+                const checkNumB = parseInt(b.data.check?.check_number || '0', 10);
+                return checkNumB - checkNumA;
+            });
+
             // Output extracted pay data in requested format (CSV or JSON)
             if (options.outputCsv) {
                 const csvContent = formatPayDataAsCSV(extractedDataList, true);

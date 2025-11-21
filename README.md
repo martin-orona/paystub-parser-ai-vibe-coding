@@ -150,6 +150,15 @@ Detection criteria:
 
 This makes table boundaries explicit in the text, simplifying regex or position-based parsing logic.
 
+## Output Data Sorting
+
+When processing multiple paystubs, the extracted data is automatically sorted before being written to any output format (CSV, JSON, or Excel):
+
+- **Primary sort**: Check Date (descending) - most recent paystubs appear first
+- **Secondary sort**: Check Number (descending) - when dates are equal, higher check numbers appear first
+
+This sorting applies uniformly across all output formats, ensuring consistent ordering whether you're generating CSV files, JSON output, or Excel spreadsheets.
+
 ## Table Text Output Modes
 
 The parser provides two modes for outputting extracted table text:
