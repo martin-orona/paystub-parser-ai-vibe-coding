@@ -260,7 +260,7 @@ npm run dev -- --file "data/paystubs/statement.pdf" --output:json --output:conso
 npm run dev -- --file "data/paystubs/statement.pdf" --output:excel --output:file results.xlsx
 
 # Dev runner, single file relative to directory with formatted tables
-npm run dev -- --directory data/paystubs --file "20250703 - Classy - Pay Statement - 20250623 - 20250628.PDF" --output:unprocessed_table_text --output:console
+npm run dev -- --directory data/paystubs --file "20250703 - Pay Statement - 20250623 - 20250628.PDF" --output:unprocessed_table_text --output:console
 
 # From a pre-scrubbed fixture, print unformatted fields derived by regex rules
 npm run dev -- --input:raw_pdf fixtures/paystub_20250815.json --output:unformatted --output:console

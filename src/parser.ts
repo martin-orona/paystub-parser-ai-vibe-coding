@@ -990,7 +990,152 @@ function formatPagesWithTables(pages: Array<{ items: Array<{ x: number; y: numbe
  * @param pagesDetailed - Array of page objects from raw_pdf JSON extraction
  * @returns Formatted text with tables and metadata
  */
-export function processRawPdfPages(pagesDetailed: Array<any>, verbose?: boolean, tableContentBoundaryTolerance: number = 5): string {
+/**
+ * Pads table columns to align pipe separators vertically for better readability
+ * Numbers are right-aligned within their columns for decimal alignment
+ * @param text - Unpadded table text with pipe separators
+ * @returns Text with padded columns
+ */
+function padTableColumns(text: string): string {
+    const lines = text.split('\n');
+    const paddedLines: string[] = [];
+    let i = 0;
+
+    while (i < lines.length) {
+        const line = lines[i];
+        const isSeparator = /^[=\-]+$/.test(line.trim());
+        const hasPipes = line.includes(' | ');
+
+        if (hasPipes) {
+            // Collect all rows for this logical table (may span multiple separators)
+            const tableStructure: Array<{ type: 'row' | 'sep', content: string, sepChar?: string }> = [];
+
+            // Check if there's a footer separator before this block
+            if (i > 0 && /^[=\-]+$/.test(lines[i - 1].trim())) {
+                tableStructure.push({ type: 'sep', content: lines[i - 1], sepChar: lines[i - 1].trim()[0] });
+                paddedLines.pop(); // Remove the separator we just added
+            }
+
+            // Collect all consecutive pipe-delimited lines and separators
+            while (i < lines.length) {
+                if (lines[i].includes(' | ')) {
+                    tableStructure.push({ type: 'row', content: lines[i] });
+                    i++;
+                } else if (/^[=\-]+$/.test(lines[i].trim())) {
+                    tableStructure.push({ type: 'sep', content: lines[i], sepChar: lines[i].trim()[0] });
+                    i++;
+                    // After a separator, check if there are more pipe rows (footer rows)
+                    // If not, we're done with this table
+                    if (i >= lines.length || !lines[i].includes(' | ')) {
+                        break;
+                    }
+                } else {
+                    break;  // End of table
+                }
+            }
+
+            // Extract just the rows for padding
+            const allRows = tableStructure.filter(item => item.type === 'row').map(item => item.content);
+            const paddedRows = padBlock(allRows);
+
+            // Find maximum width
+            const maxWidth = Math.max(...paddedRows.map(line => line.length));
+
+            // Pad all rows to same width
+            const uniformRows = paddedRows.map(line => {
+                const currentLen = line.length;
+                return currentLen < maxWidth ? line + ' '.repeat(maxWidth - currentLen) : line;
+            });
+
+            // Reconstruct the table with properly sized separators
+            let rowIndex = 0;
+            for (const item of tableStructure) {
+                if (item.type === 'row') {
+                    paddedLines.push(uniformRows[rowIndex++]);
+                } else if (item.type === 'sep' && item.sepChar) {
+                    paddedLines.push(item.sepChar.repeat(maxWidth));
+                }
+            }
+        } else {
+            // Non-table line
+            paddedLines.push(line);
+            i++;
+        }
+    }
+
+    return paddedLines.join('\n');
+}
+
+/**
+ * Checks if a string represents a numeric value
+ */
+function isNumeric(str: string): boolean {
+    const trimmed = str.trim();
+    // Match: optional minus, optional dollar sign, digits with optional commas and decimal
+    return /^-?\$?[\d,]+(\.\d+)?$/.test(trimmed);
+}
+
+/**
+ * Pads a block of pipe-delimited lines to align columns
+ * @param lines - Array of pipe-delimited lines
+ * @returns Array of padded lines
+ */
+function padBlock(lines: string[]): string[] {
+    if (lines.length === 0) return lines;
+
+    // Split each line into columns
+    const rows = lines.map(line => line.split(' | '));
+
+    // Find the maximum number of columns
+    const maxCols = Math.max(...rows.map(row => row.length));
+
+    // Calculate max width for each column
+    const columnWidths: number[] = new Array(maxCols).fill(0);
+    for (const row of rows) {
+        for (let col = 0; col < row.length; col++) {
+            const cellWidth = row[col].length;
+            if (cellWidth > columnWidths[col]) {
+                columnWidths[col] = cellWidth;
+            }
+        }
+    }
+
+    // Determine if each column should be right-aligned (numeric)
+    const isNumericColumn: boolean[] = new Array(maxCols).fill(false);
+    for (let col = 0; col < maxCols; col++) {
+        let numericCount = 0;
+        let totalCount = 0;
+
+        for (const row of rows) {
+            if (col < row.length && row[col].trim().length > 0) {
+                totalCount++;
+                if (isNumeric(row[col])) {
+                    numericCount++;
+                }
+            }
+        }
+
+        // If more than 50% of non-empty cells are numeric, right-align the column
+        isNumericColumn[col] = totalCount > 0 && numericCount / totalCount > 0.5;
+    }
+
+    // Pad each row
+    return rows.map(row => {
+        const paddedCells = row.map((cell, col) => {
+            const width = columnWidths[col];
+
+            // Right-align numeric columns, left-align text columns
+            if (isNumericColumn[col]) {
+                return cell.padStart(width, ' ');
+            } else {
+                return cell.padEnd(width, ' ');
+            }
+        });
+        return paddedCells.join(' | ');
+    });
+}
+
+export function processRawPdfPages(pagesDetailed: Array<any>, verbose?: boolean, tableContentBoundaryTolerance: number = 5, padColumns: boolean = false): string {
     // The pagesDetailed structure from raw_pdf includes all the data needed for table processing
     // We just need to call the same internal logic that extractTextWithoutHorizontalLines uses
 
@@ -1022,7 +1167,10 @@ export function processRawPdfPages(pagesDetailed: Array<any>, verbose?: boolean,
     });
 
     // Delegate to shared table formatting function
-    return formatPagesWithTables(pages, verbose, tableContentBoundaryTolerance);
+    const output = formatPagesWithTables(pages, verbose, tableContentBoundaryTolerance);
+
+    // Apply column padding if requested
+    return padColumns ? padTableColumns(output) : output;
 }
 
 // Placeholder structured parse function (not implemented yet)

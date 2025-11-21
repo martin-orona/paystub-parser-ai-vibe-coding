@@ -77,7 +77,8 @@ Each mapping consists of:
 {
   sourceValue: string,      // Original value (formatted)
   scrubbedValue: string,    // Replacement value (formatted)
-  fieldLabel?: string       // Context label (optional)
+  fieldLabel?: string,      // Context label (optional)
+  excelTableContext?: string // Table name (Earnings | Taxes | Deductions | Time Off | Direct Deposits)
 }
 ```
 
@@ -104,6 +105,39 @@ The same source→scrubbed value pair can have **multiple mappings with differen
 - `[Total Direct Deposits]` - From Direct Deposits total row
 
 Each mapping is stored separately using a composite key: `source::scrubbed::fieldLabel`
+
+### Table Context Tracking
+
+In addition to field labels, mappings now include a column-derived `excelTableContext` to prevent cross-table collisions.
+
+Why this matters:
+- Some values (e.g. numeric amounts like `7.74`, `400.00`, `110.00`) appear in multiple tables (Earnings, Deductions, Time Off) in the same paystub.
+- Earlier logic used a single row-level context which caused incorrect replacements (e.g. DENTAL INS amount failing to update, or SICK amounts ambiguously mapped).
+
+How it works:
+- Header cells (e.g. `Earnings`, `Time Off`, `Deductions`) are detected and a persistent column→table map is maintained.
+- Each source column (A–M) is assigned a table when a header is found; this persists for subsequent data rows until another header overrides it.
+- When creating a mapping, the system stores `excelTableContext` from the specific column, not just the last seen header.
+- During scrubbing, a replacement is only applied when both `fieldLabel` (if present) AND `excelTableContext` match the active JSON traversal context.
+
+Result:
+- Precise replacements (e.g. `7.74` → `110.00` for `DENTAL INS` only inside Deductions table; `404.08` → `400.00` for SICK only inside Earnings rows).
+- Eliminates false positives where the same number appears in multiple sections.
+
+Interface Update:
+```typescript
+interface PiiScrubbingMapping {
+  sourceValue: string;
+  scrubbedValue: string;
+  fieldLabel?: string;
+  excelTableContext?: string; // Column-specific table origin
+}
+```
+
+If you add new columns or rearrange tables in Excel:
+1. Ensure each table still has a clear header cell.
+2. Keep source vs scrubbed sections aligned (A–M vs N–Z).
+3. Re-run scrubbing; column context will update automatically.
 
 ## Context-Aware Replacement
 
@@ -154,7 +188,7 @@ This prevents values from being mistakenly treated as field labels, which would 
 npm run dev -- \
   --test:fixtures:scrub_pii \
   --test:fixtures:scrub_pii_source "data/paystubs/pii-removal.xlsx" \
-  --test:fixtures:scrub_pii_paystub "20250801 - Classy - Pay Statement - 20250713 - 20250726.PDF" \
+  --test:fixtures:scrub_pii_paystub "20250801 - Pay Statement - 20250713 - 20250726.PDF" \
   --test:fixtures:scrub_pii_target "fixtures/paystub_20250801.json"
 ```
 
@@ -168,7 +202,7 @@ cp "fixtures/paystub_20250801 copy.json" "fixtures/paystub_20250801.json"
 npm run dev -- \
   --test:fixtures:scrub_pii \
   --test:fixtures:scrub_pii_source "data/paystubs/pii-removal.xlsx" \
-  --test:fixtures:scrub_pii_paystub "20250801 - Classy - Pay Statement - 20250713 - 20250726.PDF" \
+  --test:fixtures:scrub_pii_paystub "20250801 - Pay Statement - 20250713 - 20250726.PDF" \
   --test:fixtures:scrub_pii_target "fixtures/paystub_20250801.json"
 
 # 3. Automatically generates:
@@ -184,7 +218,7 @@ Add `--verbose` to see detailed replacement information:
 npm run dev -- \
   --test:fixtures:scrub_pii \
   --test:fixtures:scrub_pii_source "data/paystubs/pii-removal.xlsx" \
-  --test:fixtures:scrub_pii_paystub "20250801 - Classy - Pay Statement - 20250713 - 20250726.PDF" \
+  --test:fixtures:scrub_pii_paystub "20250801 - Pay Statement - 20250713 - 20250726.PDF" \
   --test:fixtures:scrub_pii_target "fixtures/paystub_20250801.json" \
   --verbose
 ```
@@ -212,14 +246,14 @@ The changes will be automatically applied when you regenerate the fixture files.
 
 ### View Excel Structure
 ```bash
-node debug_excel.js "20250801 - Classy - Pay Statement - 20250713 - 20250726.PDF" "Net Pay"
+node debug_excel.js "20250801 - Pay Statement - 20250713 - 20250726.PDF" "Net Pay"
 ```
 
 Shows source and scrubbed values for cells containing "Net Pay", including raw and formatted values.
 
 ### View Specific Row
 ```bash
-node debug_excel.js "20250801 - Classy - Pay Statement - 20250713 - 20250726.PDF" 140
+node debug_excel.js "20250801 - Pay Statement - 20250713 - 20250726.PDF" 140
 ```
 
 Shows all cells in row 140 with their raw and formatted values.

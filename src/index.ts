@@ -19,6 +19,7 @@ interface CliArgs {
     outputFile?: string; // --output:file <path|name>
     outputRawText?: boolean; // --output:raw_text
     outputUnprocessedTableText?: boolean; // --output:unprocessed_table_text
+    outputUnprocessedTableTextPadded?: boolean; // --output:unprocessed_table_text_padded
     outputUnformatted?: boolean; // --output:unformatted
     outputConsole?: boolean; // --output:console
     outputCsv?: boolean; // --output:csv
@@ -41,6 +42,7 @@ interface PiiScrubbingMapping {
     sourceValue: string;
     scrubbedValue: string;
     fieldLabel?: string; // Optional field label for context-aware replacement
+    excelTableContext?: string; // Which table in Excel this mapping came from (Earnings, TimeOff, Taxes, Deductions)
 }
 
 interface PiiScrubbingData {
@@ -143,20 +145,25 @@ async function parsePiiScrubbingExcel(filePath: string, paystubName: string): Pr
     // Extract mappings by comparing source and scrubbed columns
     const mappings: PiiScrubbingMapping[] = [];
     const seenMappings = new Set<string>(); // Track unique mappings to avoid duplicates
+    let currentExcelTableContext: string | undefined; // Track which table section we're in (Earnings, TimeOff, etc.)
+
+    // Persistent column-to-table mapping that carries across rows
+    // Updated when we encounter table headers, inherited by subsequent data rows
+    const persistentColumnTableMap: Map<number, string> = new Map();
 
     // Helper function to add a mapping
-    const addMapping = (source: string, scrubbed: string, fieldLabel?: string) => {
+    const addMapping = (source: string, scrubbed: string, fieldLabel?: string, excelTableContext?: string) => {
         // Include field label in the key to allow same value with different labels in different contexts
         // This is critical because the same value (e.g., "4,980.96") can appear in multiple places:
         // - As "Net Pay" in the Earnings Statement (label-value pair)
         // - In the "Direct Deposits" table Amount column (table with label in first column)
         // - In the "Total Direct Deposits" row
-        // By including the field label, we create separate mappings for each context,
+        // By including the field label and table context, we create separate mappings for each context,
         // enabling context-aware replacement during scrubbing
-        const mappingKey = `${source}::${scrubbed}::${fieldLabel || ''}`;
+        const mappingKey = `${source}::${scrubbed}::${fieldLabel || ''}::${excelTableContext || ''}`;
         if (!seenMappings.has(mappingKey)) {
             seenMappings.add(mappingKey);
-            mappings.push({ sourceValue: source, scrubbedValue: scrubbed, fieldLabel });
+            mappings.push({ sourceValue: source, scrubbedValue: scrubbed, fieldLabel, excelTableContext });
         }
     };
 
@@ -168,6 +175,53 @@ async function parsePiiScrubbingExcel(filePath: string, paystubName: string): Pr
         if (cellA && cellA.v === 'Paystub File') {
             break;
         }
+
+        // Detect table contexts for different column ranges in this row
+        // Tables can appear side-by-side (e.g., Earnings in cols A-E, Deductions in cols F-K)
+        // Check if this row contains table headers and update the persistent map
+        let foundHeaderInRow = false;
+
+        // Scan for table headers to determine which columns belong to which table
+        for (let col = 0; col <= 12; col++) {
+            const cell = worksheet[XLSX.utils.encode_cell({ r: row, c: col })];
+            if (cell && cell.v && typeof cell.v === 'string') {
+                const cellValue = String(cell.v).trim();
+
+                // When we find a table header, assign that table to this and nearby columns
+                // in the PERSISTENT map
+                if (cellValue === 'Earnings' || cellValue === 'Rate' || cellValue === 'Hours') {
+                    // Earnings table typically spans columns A-E (0-4)
+                    for (let i = 0; i <= 4; i++) persistentColumnTableMap.set(i, 'Earnings');
+                    currentExcelTableContext = 'Earnings';
+                    foundHeaderInRow = true;
+                } else if (cellValue === 'Deductions' && col >= 5) {
+                    // Deductions table on the right side (cols F-K, 5-10)
+                    for (let i = 5; i <= 10; i++) persistentColumnTableMap.set(i, 'Deductions');
+                    foundHeaderInRow = true;
+                } else if (cellValue === 'Deductions' && col <= 4) {
+                    // Deductions table on the left side (cols A-E, 0-4)
+                    for (let i = 0; i <= 4; i++) persistentColumnTableMap.set(i, 'Deductions');
+                    currentExcelTableContext = 'Deductions';
+                    foundHeaderInRow = true;
+                } else if (cellValue === 'Taxes' && col <= 4) {
+                    // Taxes table on the left side (cols A-E, 0-4)
+                    for (let i = 0; i <= 4; i++) persistentColumnTableMap.set(i, 'Taxes');
+                    currentExcelTableContext = 'Taxes';
+                    foundHeaderInRow = true;
+                } else if (cellValue === 'Direct Deposits' || cellValue === 'Type' || cellValue === 'Account') {
+                    // Direct Deposits table typically on right side (cols F-K, 5-10)
+                    for (let i = 5; i <= 10; i++) persistentColumnTableMap.set(i, 'DirectDeposits');
+                    foundHeaderInRow = true;
+                } else if (cellValue === 'Time Off' || cellValue === 'Available to Use' || cellValue === 'Plan Year Used') {
+                    // Time Off table typically on right side (cols F-K, 5-10)
+                    for (let i = 5; i <= 10; i++) persistentColumnTableMap.set(i, 'TimeOff');
+                    foundHeaderInRow = true;
+                }
+            }
+        }
+
+        // Data rows inherit the column mappings from the most recent header row
+        // (The persistentColumnTableMap is not cleared, so it carries forward)
 
         // Try to find a field label in this row (scan left-to-right in source data section)
         // Field labels typically appear as text values before or adjacent to the data values
@@ -237,6 +291,9 @@ async function parsePiiScrubbingExcel(filePath: string, paystubName: string): Pr
                         }
                     }
 
+                    // Get the table context for this specific column from the persistent map
+                    const cellTableContext = persistentColumnTableMap.get(col) || currentExcelTableContext || '';
+
                     // Warn if there are multiple consecutive spaces (potential mismatch issue)
                     if (/\s{2,}/.test(sourceValue) || /\s{2,}/.test(scrubbedValue)) {
                         console.warn(`⚠️  Multiple spaces detected in Excel mapping at row ${row + 1}:`);
@@ -248,8 +305,8 @@ async function parsePiiScrubbingExcel(filePath: string, paystubName: string): Pr
                         console.warn(`   Please fix the spacing in the Excel file to ensure proper matching.`);
                     }
 
-                    // Add the base mapping with field label
-                    addMapping(sourceValue, scrubbedValue, cellFieldLabel);
+                    // Add the base mapping with field label and Excel table context
+                    addMapping(sourceValue, scrubbedValue, cellFieldLabel, cellTableContext);
 
                     // Check if this looks like an Excel date serial number (5-digit number)
                     if (/^\d{5}$/.test(sourceValue) && /^\d{5}$/.test(scrubbedValue)) {
@@ -260,7 +317,7 @@ async function parsePiiScrubbingExcel(filePath: string, paystubName: string): Pr
                             // Format as "Month Day, Year" (e.g., "August 1, 2025")
                             const sourceFormatted = formatDate(sourceDate);
                             const scrubbedFormatted = formatDate(scrubbedDate);
-                            addMapping(sourceFormatted, scrubbedFormatted, cellFieldLabel);
+                            addMapping(sourceFormatted, scrubbedFormatted, cellFieldLabel, cellTableContext);
                         }
                     }
 
@@ -273,14 +330,14 @@ async function parsePiiScrubbingExcel(filePath: string, paystubName: string): Pr
                             const sourceCommad = formatNumberWithCommas(sourceNum);
                             const scrubbedCommad = formatNumberWithCommas(scrubbedNum);
                             if (sourceCommad !== sourceValue) {
-                                addMapping(sourceCommad, scrubbedCommad, cellFieldLabel);
+                                addMapping(sourceCommad, scrubbedCommad, cellFieldLabel, cellTableContext);
                             }
                         }
 
                         // Add currency-formatted version ($)
                         const sourceCurrency = `$${formatNumberWithCommas(sourceNum)}`;
                         const scrubbedCurrency = `$${formatNumberWithCommas(scrubbedNum)}`;
-                        addMapping(sourceCurrency, scrubbedCurrency, cellFieldLabel);
+                        addMapping(sourceCurrency, scrubbedCurrency, cellFieldLabel, cellTableContext);
                     }
                 }
             }
@@ -465,7 +522,8 @@ async function handlePiiScrubbing(options: CliArgs): Promise<void> {
         console.log(`\nFound ${piiData.mappings.length} PII mappings:`);
         piiData.mappings.forEach(m => {
             const fieldInfo = m.fieldLabel ? ` [${m.fieldLabel}]` : '';
-            console.log(`  "${m.sourceValue}" => "${m.scrubbedValue}"${fieldInfo}`);
+            const tableInfo = m.excelTableContext ? ` (${m.excelTableContext} table)` : '';
+            console.log(`  "${m.sourceValue}" => "${m.scrubbedValue}"${fieldInfo}${tableInfo}`);
         });
     }
 
@@ -499,25 +557,8 @@ async function handlePiiScrubbing(options: CliArgs): Promise<void> {
             const jsonData = JSON.parse(content);
             replacementCount = scrubJsonObject(jsonData, sortedMappings, options.verbose);
 
-            // Rebuild text blocks from scrubbed pagesDetailed to ensure consistency
-            if (jsonData.pagesDetailed && Array.isArray(jsonData.pagesDetailed)) {
-                for (const page of jsonData.pagesDetailed) {
-                    if (page && page.items && Array.isArray(page.items)) {
-                        // Reconstruct text from items
-                        const rebuiltText = page.items
-                            .map((item: any) => item.str || '')
-                            .join('');
-
-                        // Update the page text if it exists
-                        if (page.text !== undefined) {
-                            page.text = rebuiltText;
-                        }
-                    }
-                }
-
-                // Note: text property is not included in raw_pdf output (not used)
-                // No need to rebuild it
-            }
+            // Note: The text reconstruction is handled by scrubJsonObject which updates str properties in-place
+            // The pagesDetailed.textItems[].str values are already scrubbed, no further action needed
 
             content = JSON.stringify(jsonData, null, 2);
 
@@ -716,14 +757,15 @@ function scrubJsonObject(obj: any, mappings: PiiScrubbingMapping[], verbose: boo
                             let shouldReplace = true;
                             // Only apply mapping if fieldLabel matches
                             if (mapping.fieldLabel && mapping.fieldLabel.trim()) {
-                                // For fields that appear in multiple tables (like SICK), use table context
-                                const needsTableContext = mapping.fieldLabel.toLowerCase() === 'sick';
-
-                                if (needsTableContext && currentTableContext !== 'TimeOff') {
-                                    // SICK mapping should only apply in Time Off table
-                                    shouldReplace = false;
-                                    if (verbose) {
-                                        console.log(`  [DEBUG] Skipped mapping (wrong table): mapping.fieldLabel="${mapping.fieldLabel}" currentFieldLabel="${currentFieldLabel}" tableContext="${currentTableContext || '(none)'}" value="${value}" mapping="${mapping.sourceValue}"=>"${mapping.scrubbedValue}"`);
+                                // For fields that appear in multiple tables (like SICK), use Excel table context
+                                // The mapping already knows which table it came from in the Excel file
+                                if (mapping.excelTableContext && currentTableContext) {
+                                    // Only apply if Excel table context matches JSON table context
+                                    if (mapping.excelTableContext !== currentTableContext) {
+                                        shouldReplace = false;
+                                        if (verbose) {
+                                            console.log(`  [DEBUG] Skipped mapping (table mismatch): mapping.fieldLabel="${mapping.fieldLabel}" excelTable="${mapping.excelTableContext}" jsonTable="${currentTableContext}" currentFieldLabel="${currentFieldLabel}" value="${value}" mapping="${mapping.sourceValue}"=>"${mapping.scrubbedValue}"`);
+                                        }
                                     }
                                 } else if (!currentFieldLabel || mapping.fieldLabel.trim().toLowerCase() !== currentFieldLabel.trim().toLowerCase()) {
                                     // Mapping has a field label - only apply if current context matches
@@ -750,8 +792,9 @@ function scrubJsonObject(obj: any, mappings: PiiScrubbingMapping[], verbose: boo
                                 replacementCount += matches.length;
                                 if (verbose) {
                                     const labelInfo = mapping.fieldLabel ? ` [field: ${mapping.fieldLabel}]` : '';
-                                    const tableInfo = currentTableContext ? ` [table: ${currentTableContext}]` : '';
-                                    console.log(`  Replaced ${matches.length}x in \"${key}\": \"${mapping.sourceValue}\" => \"${mapping.scrubbedValue}\"${labelInfo}${tableInfo}`);
+                                    const excelTableInfo = mapping.excelTableContext ? ` [Excel: ${mapping.excelTableContext}]` : '';
+                                    const jsonTableInfo = currentTableContext ? ` [JSON: ${currentTableContext}]` : '';
+                                    console.log(`  Replaced ${matches.length}x in \"${key}\": \"${mapping.sourceValue}\" => \"${mapping.scrubbedValue}\"${labelInfo}${excelTableInfo}${jsonTableInfo}`);
                                 }
                             }
                         }
@@ -824,7 +867,7 @@ export async function main(args?: string[]): Promise<void> {
 
         // Load extraction rules if not in raw output mode
         let rules = null;
-        if (!options.outputRawText && !options.outputRawPdf && !options.outputUnprocessedTableText) {
+        if (!options.outputRawText && !options.outputRawPdf && !options.outputUnprocessedTableText && !options.outputUnprocessedTableTextPadded) {
             const rulesPath = options.payDataRegexParsingRules || 'src/regex.rules.json';
             rules = await loadRules(rulesPath);
             if (options.verbose) {
@@ -864,7 +907,7 @@ export async function main(args?: string[]): Promise<void> {
                         }
                         text = text.replace(/\r\n/g, '\n').replace(/\r/g, '\n');
                         rawTexts.push({ file: basename(filePath), text });
-                    } else if (options.outputUnprocessedTableText || rules) {
+                    } else if (options.outputUnprocessedTableText || options.outputUnprocessedTableTextPadded || rules) {
                         // For unprocessed text or extraction, process pagesDetailed through table parsing
                         // This allows PII to be scrubbed from the pagesDetailed data while still getting
                         // properly formatted table output
@@ -874,10 +917,10 @@ export async function main(args?: string[]): Promise<void> {
 
                         // Process through table parsing logic using the structured page data
                         const { processRawPdfPages } = await import('./parser.js');
-                        text = processRawPdfPages(rawObj.pagesDetailed, options.verbose, options.parsingTableContentBoundaryTolerance);
+                        text = processRawPdfPages(rawObj.pagesDetailed, options.verbose, options.parsingTableContentBoundaryTolerance, options.outputUnprocessedTableTextPadded);
                         text = text.replace(/\r\n/g, '\n').replace(/\r/g, '\n');
 
-                        if (options.outputUnprocessedTableText) {
+                        if (options.outputUnprocessedTableText || options.outputUnprocessedTableTextPadded) {
                             unprocessedTexts.push({ file: basename(filePath), text });
                         } else if (options.outputUnformatted && rules) {
                             const extractedData = extractPayData(text, rules, options.verbose);
@@ -1057,7 +1100,7 @@ export async function main(args?: string[]): Promise<void> {
                     if (options.outputRawText) {
                         // Store raw text for output
                         rawTexts.push({ file: basename(filePath), text });
-                    } else if (options.outputUnprocessedTableText) {
+                    } else if (options.outputUnprocessedTableText || options.outputUnprocessedTableTextPadded) {
                         // Store parsed/table-formatted text for output (before regex extraction)
                         unprocessedTexts.push({ file: basename(filePath), text });
                     } else if (options.outputUnformatted) {
@@ -1132,7 +1175,7 @@ export async function main(args?: string[]): Promise<void> {
                 await writeFile(resolvedPath, content, 'utf8');
                 console.log(`\nRaw PDF text written to: ${resolvedPath}`);
             }
-        } else if (options.outputUnprocessedTableText) {
+        } else if (options.outputUnprocessedTableText || options.outputUnprocessedTableTextPadded) {
             const content = unprocessedTexts.length === 1
                 ? unprocessedTexts[0].text
                 : unprocessedTexts.map(ut => `===== ${ut.file} =====\n${ut.text}`).join('\n\n');
@@ -1203,7 +1246,7 @@ export async function main(args?: string[]): Promise<void> {
         }
 
         // Summary (structured parse currently not implemented, so results may be empty)
-        console.log(`\nProcessed ${options.outputRawPdf ? rawPdfObjects.length : options.outputRawText ? rawTexts.length : options.outputUnprocessedTableText ? unprocessedTexts.length : options.outputUnformatted ? unformattedDataList.length : extractedDataList.length || results.length} of ${filesToProcess.length} file(s)`);
+        console.log(`\nProcessed ${options.outputRawPdf ? rawPdfObjects.length : options.outputRawText ? rawTexts.length : options.outputUnprocessedTableText || options.outputUnprocessedTableTextPadded ? unprocessedTexts.length : options.outputUnformatted ? unformattedDataList.length : extractedDataList.length || results.length} of ${filesToProcess.length} file(s)`);
 
     } catch (error) {
         console.error('Error:', error instanceof Error ? error.message : String(error));
@@ -1248,6 +1291,7 @@ function parseCommandLine(args: string[] | undefined): CliArgs {
         .option('--output:raw_pdf', 'Output pdf-parse content object without binary (metadata + structured data)', false)
         .option('--output:raw_pdf_include_binary', 'Include binaryBase64 in raw_pdf output (for complete reproduction)', false)
         .option('--output:unprocessed_table_text', 'Output parsed table text without regex extraction', false)
+        .option('--output:unprocessed_table_text_padded', 'Output parsed table text with column-aligned padding', false)
         .option('--output:unformatted', 'Output raw pay data object from regex extraction (unformatted)', false)
         .option('--output:console', 'Output raw parsed PDF text or raw PDF object to console instead of file', false)
         .option('--output:csv', 'Output extracted pay data in CSV format (default if no output mode specified)', false)
@@ -1274,6 +1318,7 @@ function parseCommandLine(args: string[] | undefined): CliArgs {
         outputFile: rawOpts['output:file'] ?? rawOpts.outputFile,
         outputRawText: rawOpts['output:raw_text'] ?? rawOpts.outputRawText ?? false,
         outputUnprocessedTableText: rawOpts['output:unprocessed_table_text'] ?? rawOpts.outputUnprocessedTableText ?? false,
+        outputUnprocessedTableTextPadded: rawOpts['output:unprocessed_table_text_padded'] ?? rawOpts.outputUnprocessedTableTextPadded ?? false,
         outputUnformatted: rawOpts['output:unformatted'] ?? rawOpts.outputUnformatted ?? false,
         outputConsole: rawOpts['output:console'] ?? rawOpts.outputConsole ?? false,
         outputCsv: rawOpts['output:csv'] ?? rawOpts.outputCsv ?? false,
@@ -1296,7 +1341,7 @@ function parseCommandLine(args: string[] | undefined): CliArgs {
 
     // If no specific output mode is specified, default to CSV format
     const hasOutputMode = options.outputRawPdf || options.outputRawText ||
-        options.outputUnprocessedTableText || options.outputUnformatted ||
+        options.outputUnprocessedTableText || options.outputUnprocessedTableTextPadded || options.outputUnformatted ||
         options.outputCsv || options.outputJson || options.outputExcel;
     if (!hasOutputMode) {
         options.outputCsv = true;
