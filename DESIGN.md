@@ -127,11 +127,15 @@ Tables have different structures for their last body row and summary row:
    - Should be excluded from body rows and displayed after the footer separator
 
 **Algorithm**: When setting the body bottom boundary:
-- Check if there are bold items (matching header font) at the footer rule Y
-- If bold items present: `bodyBottomY = footerY` (excludes items at footer Y)
-- If no bold items: `bodyBottomY = footerY - 1` (includes items at footer Y)
+1. **First, look for bold summary rows ABOVE the end rule**: Search for rows between the header and end rule that are bold AND contain the table's first column name (e.g., "Total Earnings"). If found, use that row's Y position as the body boundary.
+2. **If no summary row found, check items AT the footer rule Y**: 
+   - If bold items present: `bodyBottomY = footerY` (excludes items at footer Y)
+   - If no bold items: `bodyBottomY = footerY - 1` (includes items at footer Y)
+3. **If no end rule found**: Body extends to where summary row is found, or uses heuristic boundary
 
-This adaptive approach correctly handles both table structures without manual per-table configuration.
+This approach handles tables where the summary row appears without a horizontal rule separator, preventing data rows from bleeding into the summary section.
+
+**Table Discovery**: The generic discovery algorithm marks Y positions as "used" (to prevent duplicate detection within 20px tolerance) ONLY when a table is successfully discovered. This prevents false-positive blocking where processed non-table rows would incorrectly prevent nearby actual table headers from being discovered.
 
 
 ## Metadata section (no underline rules)

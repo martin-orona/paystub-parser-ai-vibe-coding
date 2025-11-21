@@ -427,6 +427,13 @@ function formatPagesWithTables(pages: Array<{ items: Array<{ x: number; y: numbe
 
             // Skip if we've already processed a header near this Y
             if (Array.from(usedYPositions).some(y => Math.abs(y - row.y) < 20)) {
+                if (verbose) {
+                    const knownKeywords = ['Earnings', 'Deductions', 'Taxes', 'Direct Deposits'];
+                    if (row.items.some(it => knownKeywords.includes(it.str.trim()))) {
+                        const nearY = Array.from(usedYPositions).find(y => Math.abs(y - row.y) < 20);
+                        console.log(`DEBUG: Skipping row at y=${row.y.toFixed(2)} - too close to already processed Y=${nearY?.toFixed(2)}`);
+                    }
+                }
                 continue;
             }
 
@@ -444,6 +451,12 @@ function formatPagesWithTables(pages: Array<{ items: Array<{ x: number; y: numbe
 
             // Need at least 2 underline segments for a multi-column table header
             if (nearbyRules.length < 2) {
+                if (verbose) {
+                    const knownKeywords = ['Earnings', 'Deductions', 'Taxes', 'Direct Deposits'];
+                    if (row.items.some(it => knownKeywords.includes(it.str.trim()))) {
+                        console.log(`DEBUG: Skipping potential table at y=${row.y.toFixed(2)} - only ${nearbyRules.length} underline rules (need 2+)`);
+                    }
+                }
                 continue;
             }
 
@@ -539,6 +552,12 @@ function formatPagesWithTables(pages: Array<{ items: Array<{ x: number; y: numbe
 
             // Process each candidate table from this row
             if (candidateTables.length === 0) {
+                if (verbose) {
+                    const knownKeywords = ['Earnings', 'Deductions', 'Taxes', 'Direct Deposits'];
+                    if (row.items.some(it => knownKeywords.includes(it.str.trim()))) {
+                        console.log(`DEBUG: No candidate tables found for row at y=${row.y.toFixed(2)} with keywords: ${row.items.filter(it => knownKeywords.includes(it.str.trim())).map(it => it.str).join(', ')}`);
+                    }
+                }
                 continue;
             }
 
@@ -570,9 +589,12 @@ function formatPagesWithTables(pages: Array<{ items: Array<{ x: number; y: numbe
 
                 // Tables have more space above them than between internal rows
                 // Skip if space below is much larger than space above (indicates we're in the middle of a table)
-                if (spaceBelow > spaceAbove * 1.5) continue;
-
-                // Filter out rows that are mostly numeric (likely data rows, not headers)
+                if (spaceBelow > spaceAbove * 1.5) {
+                    if (verbose && labels.some(l => ['Earnings', 'Deductions', 'Taxes', 'Direct Deposits'].includes(l))) {
+                        console.log(`DEBUG: Skipping table at y=${row.y.toFixed(2)} - vertical spacing check failed (spaceBelow=${spaceBelow.toFixed(2)} > spaceAbove=${spaceAbove.toFixed(2)} * 1.5)`);
+                    }
+                    continue;
+                }                // Filter out rows that are mostly numeric (likely data rows, not headers)
                 const numericCount = labels.filter(l => numRe.test(l)).length;
                 if (numericCount > labels.length * 0.3) continue;  // Max 30% numeric for headers
 
@@ -596,9 +618,10 @@ function formatPagesWithTables(pages: Array<{ items: Array<{ x: number; y: numbe
                     x1: tableX1,
                     x2: tableX2
                 });
-            }
 
-            usedYPositions.add(row.y);
+                // Mark this Y as used only if we successfully discovered a table
+                usedYPositions.add(row.y);
+            }
         }
 
         return discoveredTables;
@@ -803,8 +826,25 @@ function formatPagesWithTables(pages: Array<{ items: Array<{ x: number; y: numbe
                     // Otherwise, include them (last data row is often at the separator line)
                     const bodyTopY = bestY - 2; // just below header underline
                     let bodyBottomY = 0;
-                    if (bodyEndRule) {
-                        // Check if there are bold items at the separator Y (indicates summary row)
+
+                    // Look for a bold summary row matching the table name ABOVE any detected end rule
+                    // This handles cases where there's no horizontal rule between the last data row and summary
+                    const potentialSummaryRows = groupByY(
+                        items.filter(it =>
+                            it.x >= tableX1 - 2 && it.x <= tableX2 + 2 &&
+                            it.y < bestY - 5 && it.y > (bodyEndRule ? bodyEndRule.y : bestY - 80) &&
+                            it.fontName === boldFont
+                        ), 4
+                    ).filter(r => r.items.some(it => it.str.toLowerCase().includes(firstColName.toLowerCase())));
+
+                    if (potentialSummaryRows.length > 0) {
+                        // Found a bold summary row - use it as the body boundary
+                        bodyBottomY = potentialSummaryRows[0].y;
+                        if (verbose) {
+                            console.log(`DEBUG: Found bold summary row at y=${bodyBottomY.toFixed(2)} for table ${firstColName}`);
+                        }
+                    } else if (bodyEndRule) {
+                        // No summary row found above the end rule - check if there are bold items at the separator Y
                         const itemsAtSeparator = items.filter(it =>
                             Math.abs(it.y - bodyEndRule.y) <= 2 &&
                             it.x >= tableX1 - 2 && it.x <= tableX2 + 2
@@ -813,19 +853,9 @@ function formatPagesWithTables(pages: Array<{ items: Array<{ x: number; y: numbe
                         // If bold items at separator, exclude them (summary row); otherwise include them (data row)
                         bodyBottomY = hasBoldAtSeparator ? bodyEndRule.y : bodyEndRule.y - 1;
                     } else {
-                        // Fallback: no end rule; look for a bold summary row below the header that matches the table name
-                        const potentialSummaryRows = groupByY(
-                            items.filter(it =>
-                                it.x >= tableX1 - 2 && it.x <= tableX2 + 2 &&
-                                it.y < bestY - 5 && it.y > bestY - 80 &&
-                                it.fontName === boldFont
-                            ), 4
-                        ).filter(r => r.items.some(it => it.str.toLowerCase().includes(firstColName.toLowerCase())));
-                        if (potentialSummaryRows.length > 0) {
-                            bodyBottomY = potentialSummaryRows[0].y; // set boundary at summary row Y so later logic can pick it up
-                            if (verbose) {
-                                console.log(`DEBUG: No end rule; using fallback summary boundary at y=${bodyBottomY.toFixed(2)} for table ${firstColName}`);
-                            }
+                        // No end rule and no summary row found
+                        if (verbose) {
+                            console.log(`DEBUG: No end rule or summary row found for table ${firstColName}`);
                         }
                     }
                     if (verbose) {

@@ -31,7 +31,7 @@
   ```bash
   npm run dev -- --directory data/paystubs \
     --file "20250703 - Classy - Pay Statement - 20250623 - 20250628.PDF" \
-    --output:unprocessed_text --output:console
+    --output:unprocessed_table_text --output:console
   ```
 - Process a scrubbed fixture and print unformatted fields (rules-driven):
   ```bash
@@ -277,7 +277,8 @@ Related code (in `src/parser.ts`): `discoverTables()` (generic discovery), `find
 - **Rows sharing footer Y**: Adaptively handle items at the footer rule Y—include them if non-bold (regular data rows like SICK, SS, Vol Employee Life), exclude them if bold (summary rows like Total Direct Deposits) to prevent duplicates.
 - **Coordinate system tolerance**: PDF Y values have minor floating variance; group items with ±2px when comparing row Y positions.
 - **Noise filtering**: Ignore horizontal rectangles narrower than ~50 units to reduce false rule detections.
-- **Bold summary detection**: Require the first column label token in the bold row at/below the footer (within ±2px) to avoid misclassifying other bold lines. Summary row appears after the footer separator in output.
+- **Bold summary detection**: When determining body boundaries, first look for bold summary rows ABOVE any detected end rule (e.g., "Total Earnings"). These rows must contain the table's first column name to avoid false matches. If found, they define the body boundary, handling tables where summaries appear without horizontal rule separators. For items AT the footer rule Y, require the first column label token in the bold row (within ±2px) to avoid misclassifying other bold lines. Summary row appears after the footer separator in output.
+- **Table discovery Y-position marking**: The discovery algorithm only marks Y positions as "used" (preventing duplicate detection within 20px) when a table is successfully discovered. This prevents false-positive blocking where previously processed non-table rows would incorrectly prevent nearby actual table headers from being discovered (e.g., preventing Taxes table discovery because a summary row 17px away was already processed).
 - **Empty numeric cells**: Preserve interior empty fields; only trim leading/trailing delimiters so column alignment remains stable for downstream parsing.
 
 ### Troubleshooting discovery
@@ -347,7 +348,7 @@ Process the scrubbed fixture through the same table extraction logic as real PDF
 ```bash
 npm run dev -- \
   --input:raw_pdf fixtures/paystub_20250815_no_binary.json \
-  --output:unprocessed_text \
+  --output:unprocessed_table_text \
   --output:console
 ```
 
@@ -360,11 +361,11 @@ To verify the fixture produces identical output to the original PDF (ignoring mi
 ```bash
 # Process real PDF
 npm run dev -- -d data/paystubs --file "FILE.PDF" \
-  --output:unprocessed_text --output:file /tmp/real_output.txt
+  --output:unprocessed_table_text --output:file /tmp/real_output.txt
 
 # Process fixture
 npm run dev -- --input:raw_pdf fixtures/fixture.json \
-  --output:unprocessed_text --output:file /tmp/fixture_output.txt -d data/paystubs
+  --output:unprocessed_table_text --output:file /tmp/fixture_output.txt -d data/paystubs
 
 # Compare (ignoring whitespace)
 diff -w /tmp/real_output.txt /tmp/fixture_output.txt

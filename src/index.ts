@@ -17,7 +17,7 @@ interface CliArgs {
     output?: string;
     outputFile?: string; // --output:file <path|name>
     outputRawText?: boolean; // --output:raw_text
-    outputRawTableText?: boolean; // --output:raw_table_text
+    outputUnprocessedTableText?: boolean; // --output:unprocessed_table_text
     outputUnformatted?: boolean; // --output:unformatted
     outputConsole?: boolean; // --output:console
     outputCsv?: boolean; // --output:csv
@@ -823,7 +823,7 @@ export async function main(args?: string[]): Promise<void> {
 
         // Load extraction rules if not in raw output mode
         let rules = null;
-        if (!options.outputRawText && !options.outputRawPdf && !options.outputRawTableText) {
+        if (!options.outputRawText && !options.outputRawPdf && !options.outputUnprocessedTableText) {
             const rulesPath = options.payDataRegexParsingRules || 'src/regex.rules.json';
             rules = await loadRules(rulesPath);
             if (options.verbose) {
@@ -863,7 +863,7 @@ export async function main(args?: string[]): Promise<void> {
                         }
                         text = text.replace(/\r\n/g, '\n').replace(/\r/g, '\n');
                         rawTexts.push({ file: basename(filePath), text });
-                    } else if (options.outputRawTableText || rules) {
+                    } else if (options.outputUnprocessedTableText || rules) {
                         // For unprocessed text or extraction, process pagesDetailed through table parsing
                         // This allows PII to be scrubbed from the pagesDetailed data while still getting
                         // properly formatted table output
@@ -876,7 +876,7 @@ export async function main(args?: string[]): Promise<void> {
                         text = processRawPdfPages(rawObj.pagesDetailed, options.verbose);
                         text = text.replace(/\r\n/g, '\n').replace(/\r/g, '\n');
 
-                        if (options.outputRawTableText) {
+                        if (options.outputUnprocessedTableText) {
                             unprocessedTexts.push({ file: basename(filePath), text });
                         } else if (options.outputUnformatted && rules) {
                             const extractedData = extractPayData(text, rules, options.verbose);
@@ -1056,7 +1056,7 @@ export async function main(args?: string[]): Promise<void> {
                     if (options.outputRawText) {
                         // Store raw text for output
                         rawTexts.push({ file: basename(filePath), text });
-                    } else if (options.outputRawTableText) {
+                    } else if (options.outputUnprocessedTableText) {
                         // Store parsed/table-formatted text for output (before regex extraction)
                         unprocessedTexts.push({ file: basename(filePath), text });
                     } else if (options.outputUnformatted) {
@@ -1131,7 +1131,7 @@ export async function main(args?: string[]): Promise<void> {
                 await writeFile(resolvedPath, content, 'utf8');
                 console.log(`\nRaw PDF text written to: ${resolvedPath}`);
             }
-        } else if (options.outputRawTableText) {
+        } else if (options.outputUnprocessedTableText) {
             const content = unprocessedTexts.length === 1
                 ? unprocessedTexts[0].text
                 : unprocessedTexts.map(ut => `===== ${ut.file} =====\n${ut.text}`).join('\n\n');
@@ -1202,7 +1202,7 @@ export async function main(args?: string[]): Promise<void> {
         }
 
         // Summary (structured parse currently not implemented, so results may be empty)
-        console.log(`\nProcessed ${options.outputRawPdf ? rawPdfObjects.length : options.outputRawText ? rawTexts.length : options.outputRawTableText ? unprocessedTexts.length : options.outputUnformatted ? unformattedDataList.length : extractedDataList.length || results.length} of ${filesToProcess.length} file(s)`);
+        console.log(`\nProcessed ${options.outputRawPdf ? rawPdfObjects.length : options.outputRawText ? rawTexts.length : options.outputUnprocessedTableText ? unprocessedTexts.length : options.outputUnformatted ? unformattedDataList.length : extractedDataList.length || results.length} of ${filesToProcess.length} file(s)`);
 
     } catch (error) {
         console.error('Error:', error instanceof Error ? error.message : String(error));
@@ -1245,7 +1245,7 @@ function parseCommandLine(args: string[] | undefined): CliArgs {
         .option('--output:raw_text', 'Write raw parsed PDF text to output file (no data filtering)', false)
         .option('--output:raw_pdf', 'Output pdf-parse content object without binary (metadata + structured data)', false)
         .option('--output:raw_pdf_include_binary', 'Include binaryBase64 in raw_pdf output (for complete reproduction)', false)
-        .option('--output:raw_table_text', 'Output parsed table text without regex extraction', false)
+        .option('--output:unprocessed_table_text', 'Output parsed table text without regex extraction', false)
         .option('--output:unformatted', 'Output raw pay data object from regex extraction (unformatted)', false)
         .option('--output:console', 'Output raw parsed PDF text or raw PDF object to console instead of file', false)
         .option('--output:csv', 'Output extracted pay data in CSV format (default if no output mode specified)', false)
@@ -1270,7 +1270,7 @@ function parseCommandLine(args: string[] | undefined): CliArgs {
         payDataRegexParsingRules: rawOpts['payData:regexParsingRules'] ?? rawOpts.payDataRegexParsingRules ?? 'src/regex.rules.json',
         outputFile: rawOpts['output:file'] ?? rawOpts.outputFile,
         outputRawText: rawOpts['output:raw_text'] ?? rawOpts.outputRawText ?? false,
-        outputRawTableText: rawOpts['output:raw_table_text'] ?? rawOpts.outputRawTableText ?? false,
+        outputUnprocessedTableText: rawOpts['output:unprocessed_table_text'] ?? rawOpts.outputUnprocessedTableText ?? false,
         outputUnformatted: rawOpts['output:unformatted'] ?? rawOpts.outputUnformatted ?? false,
         outputConsole: rawOpts['output:console'] ?? rawOpts.outputConsole ?? false,
         outputCsv: rawOpts['output:csv'] ?? rawOpts.outputCsv ?? false,
@@ -1293,7 +1293,7 @@ function parseCommandLine(args: string[] | undefined): CliArgs {
 
     // If no specific output mode is specified, default to CSV format
     const hasOutputMode = options.outputRawPdf || options.outputRawText ||
-        options.outputRawTableText || options.outputUnformatted ||
+        options.outputUnprocessedTableText || options.outputUnformatted ||
         options.outputCsv || options.outputJson || options.outputExcel;
     if (!hasOutputMode) {
         options.outputCsv = true;

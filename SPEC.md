@@ -54,7 +54,7 @@ Note: A fully structured typed Paystub object is not yet emitted by the CLI; `pa
 --pdf-content:include-horizontal-lines  Include horizontal lines in text output [optional]
 --pdf-content:raw-text     Use pdf-parse default raw text (no grouping) [optional]
 --output:raw_text         Write raw parsed PDF text to output file [optional]
---output:unprocessed_text Output parsed table text without regex extraction [optional]
+--output:unprocessed_table_text Output parsed table text without regex extraction [optional]
 --output:raw_pdf          Output full pdf-parse content object for test generation [optional]
 --output:raw_pdf_omit_binary  Omit binaryBase64 from raw_pdf output [optional]
 --output:unformatted      Output raw pay data object from regex extraction [optional]
@@ -100,7 +100,7 @@ paystub-parser -d ./data/paystubs --verbose
 paystub-parser -d ./data/paystubs --file "statement.pdf" --output:raw_pdf --output:raw_pdf_omit_binary --output:file fixture.json
 
 # Process test fixture through table extraction
-paystub-parser --input:raw_pdf fixture.json --output:unprocessed_text --output:console
+paystub-parser --input:raw_pdf fixture.json --output:unprocessed_table_text --output:console
 
 # Extract unformatted pay data using rules (from a fixture)
 paystub-parser --input:raw_pdf fixture.json --output:unformatted --output:console
@@ -137,7 +137,7 @@ paystub-parser --input:raw_pdf fixture.json --output:unformatted --output:consol
 - Useful for debugging PDF text extraction issues
 - Text includes the item delimiter (" | ") between PDF text elements
 
-**`--output:unprocessed_text` (optional)**
+**`--output:unprocessed_table_text` (optional)**
 - Outputs formatted tables and metadata without regex-based field extraction
 - Shows the structured table layout with headers, separators, and data rows
 - Useful for validating table extraction before regex parsing
@@ -260,7 +260,7 @@ npm run dev -- --file "data/paystubs/statement.pdf" --output:json --output:conso
 npm run dev -- --file "data/paystubs/statement.pdf" --output:excel --output:file results.xlsx
 
 # Dev runner, single file relative to directory with formatted tables
-npm run dev -- --directory data/paystubs --file "20250703 - Classy - Pay Statement - 20250623 - 20250628.PDF" --output:unprocessed_text --output:console
+npm run dev -- --directory data/paystubs --file "20250703 - Classy - Pay Statement - 20250623 - 20250628.PDF" --output:unprocessed_table_text --output:console
 
 # From a pre-scrubbed fixture, print unformatted fields derived by regex rules
 npm run dev -- --input:raw_pdf fixtures/paystub_20250815.json --output:unformatted --output:console
@@ -317,7 +317,7 @@ To enable testing without exposing sensitive personal information:
 3. **Test processing**: Verify the scrubbed fixture produces expected output
    ```bash
    npm run dev -- --input:raw_pdf fixtures/test_paystub.json \
-     --output:unprocessed_text --output:file expected_output.txt \
+     --output:unprocessed_table_text --output:file expected_output.txt \
      -d data/paystubs
    ```
 
