@@ -5,6 +5,7 @@ import { parsePaystub, type PaystubData, loadPdfContent } from './parser';
 import { loadRules, extractPayData } from './extractor';
 import { formatPayDataAsCSV } from './output/csv';
 import { writePayDataAsExcel } from './output/excel';
+import * as XLSX from 'xlsx';
 
 interface CliArgs {
     directory?: string;
@@ -16,18 +17,759 @@ interface CliArgs {
     output?: string;
     outputFile?: string; // --output:file <path|name>
     outputRawText?: boolean; // --output:raw_text
-    outputUnprocessedText?: boolean; // --output:unprocessed_text
+    outputRawTableText?: boolean; // --output:raw_table_text
     outputUnformatted?: boolean; // --output:unformatted
     outputConsole?: boolean; // --output:console
     outputCsv?: boolean; // --output:csv
     outputJson?: boolean; // --output:json
     outputExcel?: boolean; // --output:excel
     outputRawPdf?: boolean; // --output:raw_pdf
-    outputRawPdfOmitBinary?: boolean; // --output:raw_pdf:omit-binary
+    outputRawPdfIncludeBinary?: boolean; // --output:raw_pdf_include_binary
     verbose: boolean;
     continue: boolean;
     pdfContentIncludeHorizontalLines?: boolean;
     pdfContentRawText?: boolean;
+    testFixturesScrubPii?: boolean; // --test:fixtures:scrub_pii
+    testFixturesScrubPiiSource?: string; // --test:fixtures:scrub_pii_source <path>
+    testFixturesScrubPiiPaystub?: string; // --test:fixtures:scrub_pii_paystub <name>
+    testFixturesScrubPiiTarget?: string[]; // --test:fixtures:scrub_pii_target <files...>
+    testFixturesSimplifyJson?: string[]; // --test:fixtures:simplify_json <files...>
+}
+
+interface PiiScrubbingMapping {
+    sourceValue: string;
+    scrubbedValue: string;
+    fieldLabel?: string; // Optional field label for context-aware replacement
+}
+
+interface PiiScrubbingData {
+    paystubFile: string;
+    mappings: PiiScrubbingMapping[];
+}
+
+/**
+ * Parse Excel file containing PII scrubbing data
+ * @param filePath Path to the Excel file
+ * @param paystubName Name of the paystub to extract mappings for
+ * @returns PII scrubbing data for the specified paystub
+ */
+/**
+ * Parse PII scrubbing mappings from an Excel file for a specific paystub
+ * 
+ * Excel Structure:
+ * - The Excel file contains PII scrubbing data for multiple paystubs
+ * - Each paystub section starts with a "Paystub File" header row
+ * - Below that is the paystub filename, then metadata sections
+ * - The data section has two headers: "Source Data" (column A) and "PII Scrubbed Data" (column N)
+ * - Source data occupies columns A-M (13 columns)
+ * - Scrubbed data mirrors the source layout in columns N-Z (13 columns offset)
+ * 
+ * Table Types:
+ * 1. Earnings Statement: Label-value pairs where label is immediately left of value
+ *    Example: Column J="Net Pay", Column K="4,980.96"
+ * 2. Other tables (Direct Deposits, Earnings, Taxes, etc.): Label in first column, values in subsequent columns
+ *    Example: Column G="BANK OF AMERICA", Column K="4,980.96"
+ * 
+ * Cell Value Extraction:
+ * - Uses cell.w (formatted/displayed text) when available, falls back to cell.v (raw value)
+ * - This ensures "9560" displays as "9,560.00" and dates show formatted
+ * 
+ * Mapping Creation:
+ * - Compares each source cell with its corresponding scrubbed cell (13 columns to the right)
+ * - Only creates mappings when values differ
+ * - Detects field labels by looking 1-3 columns to the left for text values
+ * - Multiple mappings can exist for the same source/scrubbed pair with different field labels
+ *   (e.g., "4,980.96"=>"9,560.00" with labels "Net Pay", "C", "Total Direct Deposits")
+ * 
+ * @param filePath - Path to the Excel file containing PII scrubbing data
+ * @param paystubName - Name of the paystub to extract mappings for
+ * @returns Promise containing array of PII scrubbing mappings with field labels
+ */
+async function parsePiiScrubbingExcel(filePath: string, paystubName: string): Promise<PiiScrubbingData> {
+    // Read the Excel file with cell styles to access formatted text (cell.w)
+    const fileBuffer = await readFile(filePath);
+    const workbook = XLSX.read(fileBuffer, { type: 'buffer', cellStyles: true });
+
+    // Get the first worksheet
+    const sheetName = workbook.SheetNames[0];
+    const worksheet = workbook.Sheets[sheetName];
+
+    // Verify the title
+    const titleCell = worksheet['A1'];
+    if (!titleCell || titleCell.v !== 'Data PII Scrubbing') {
+        throw new Error(`Invalid Excel file format: Expected title "Data PII Scrubbing" in cell A1, got "${titleCell?.v}"`);
+    }
+
+    // Find the paystub section
+    const range = XLSX.utils.decode_range(worksheet['!ref'] || 'A1');
+    let paystubStartRow = -1;
+    let dataStartRow = -1;
+
+    // Scan through rows to find the paystub section
+    for (let row = range.s.r; row <= range.e.r; row++) {
+        const cellA = worksheet[XLSX.utils.encode_cell({ r: row, c: 0 })];
+
+        // Check if this is a "Paystub File" header
+        if (cellA && cellA.v === 'Paystub File') {
+            // Check the next row for the paystub name
+            const nextRowCell = worksheet[XLSX.utils.encode_cell({ r: row + 1, c: 0 })];
+            if (nextRowCell && nextRowCell.v === paystubName) {
+                paystubStartRow = row;
+                break;
+            }
+        }
+    }
+
+    if (paystubStartRow === -1) {
+        throw new Error(`Paystub "${paystubName}" not found in Excel file`);
+    }
+
+    // Find the "Source Data" and "PII Scrubbed Data" header row
+    for (let row = paystubStartRow + 2; row <= range.e.r; row++) {
+        const cellA = worksheet[XLSX.utils.encode_cell({ r: row, c: 0 })];
+        const cellN = worksheet[XLSX.utils.encode_cell({ r: row, c: 13 })]// Column N (14th column, 0-indexed = 13)
+
+        if (cellA && cellA.v === 'Source Data' && cellN && cellN.v === 'PII Scrubbed Data') {
+            dataStartRow = row + 1; // Data starts on the next row
+            break;
+        }
+    }
+
+    if (dataStartRow === -1) {
+        throw new Error(`Could not find "Source Data" and "PII Scrubbed Data" headers for paystub "${paystubName}"`);
+    }
+
+    // Extract mappings by comparing source and scrubbed columns
+    const mappings: PiiScrubbingMapping[] = [];
+    const seenMappings = new Set<string>(); // Track unique mappings to avoid duplicates
+
+    // Helper function to add a mapping
+    const addMapping = (source: string, scrubbed: string, fieldLabel?: string) => {
+        // Include field label in the key to allow same value with different labels in different contexts
+        // This is critical because the same value (e.g., "4,980.96") can appear in multiple places:
+        // - As "Net Pay" in the Earnings Statement (label-value pair)
+        // - In the "Direct Deposits" table Amount column (table with label in first column)
+        // - In the "Total Direct Deposits" row
+        // By including the field label, we create separate mappings for each context,
+        // enabling context-aware replacement during scrubbing
+        const mappingKey = `${source}::${scrubbed}::${fieldLabel || ''}`;
+        if (!seenMappings.has(mappingKey)) {
+            seenMappings.add(mappingKey);
+            mappings.push({ sourceValue: source, scrubbedValue: scrubbed, fieldLabel });
+        }
+    };
+
+    // Scan through data rows until we hit the next "Paystub File" section or end of sheet
+    for (let row = dataStartRow; row <= range.e.r; row++) {
+        const cellA = worksheet[XLSX.utils.encode_cell({ r: row, c: 0 })];
+
+        // Stop if we hit another "Paystub File" header
+        if (cellA && cellA.v === 'Paystub File') {
+            break;
+        }
+
+        // Try to find a field label in this row (scan left-to-right in source data section)
+        // Field labels typically appear as text values before or adjacent to the data values
+        let rowFieldLabel: string | undefined;
+
+        // Look for common field label patterns in the leftmost columns
+        for (let labelCol = 0; labelCol <= 12; labelCol++) {
+            const labelCell = worksheet[XLSX.utils.encode_cell({ r: row, c: labelCol })];
+            if (labelCell && labelCell.v && typeof labelCell.v === 'string') {
+                const labelValue = String(labelCell.v).trim();
+                // Check if this looks like a field label (contains letters and common label patterns)
+                if (/[a-zA-Z]/.test(labelValue) &&
+                    (labelValue.includes('Hours') || labelValue.includes('Date') ||
+                        labelValue.includes('Pay') || labelValue.includes('Total') ||
+                        labelValue.includes('Employee') || labelValue.includes('Location') ||
+                        labelValue.includes('Salary') || labelValue.includes('Tax') ||
+                        labelValue.includes('Deduction') || labelValue.includes('Earning') ||
+                        labelValue.includes('Net') || labelValue.includes('Gross') ||
+                        labelValue.includes('YTD') || labelValue.includes('Rate') ||
+                        labelValue.includes('Amount') || labelValue.includes('Status') ||
+                        labelValue.includes('Period') || labelValue.includes('Voucher') ||
+                        labelValue.includes('Income') || labelValue.includes('ID'))) {
+                    rowFieldLabel = labelValue;
+                    break;
+                }
+            }
+        }
+
+        // Compare source columns (A-M, cols 0-12) with scrubbed columns (N-Z, cols 13+)
+        // The scrubbed data mirrors the source data layout, offset by 13 columns
+        for (let col = 0; col <= 12; col++) {
+            const sourceCell = worksheet[XLSX.utils.encode_cell({ r: row, c: col })];
+            const scrubbedCell = worksheet[XLSX.utils.encode_cell({ r: row, c: col + 13 })];
+
+            // Only create mappings where both cells have values and they differ
+            if (sourceCell && sourceCell.v && scrubbedCell && scrubbedCell.v) {
+                // Use cell.w (formatted/displayed text) if available, otherwise fall back to cell.v (raw value)
+                // This is CRITICAL: Excel stores 9560 internally but displays "9,560.00" with formatting
+                // We need to match what appears in the PDF, which uses the formatted display value
+                // cell.w contains the formatted text as the user sees it in Excel
+                // cell.v contains the raw internal value
+                const sourceValue = String(sourceCell.w || sourceCell.v).trim();
+                const scrubbedValue = String(scrubbedCell.w || scrubbedCell.v).trim();
+
+                // If values are different, this is a PII mapping
+                if (sourceValue !== scrubbedValue) {
+                    // Look for a field label adjacent to this specific value (check columns to the left)
+                    // This handles two table formats:
+                    // 1. Earnings Statement: label-value pairs (label immediately left of value)
+                    //    Row 140: Col J="Net Pay", Col K="4,980.96" -> label="Net Pay"
+                    // 2. Other tables: label in first column, values in subsequent columns
+                    //    Row 126: Col G="BANK OF AMERICA", Col K="4,980.96" -> label="C" (Type column)
+                    // The offset search (1-3 columns left) finds the nearest text label
+                    let cellFieldLabel = rowFieldLabel;
+                    for (let labelOffset = 1; labelOffset <= 3; labelOffset++) {
+                        const labelCol = col - labelOffset;
+                        if (labelCol >= 0) {
+                            const adjacentCell = worksheet[XLSX.utils.encode_cell({ r: row, c: labelCol })];
+                            if (adjacentCell && adjacentCell.v && typeof adjacentCell.v === 'string') {
+                                const adjacentValue = String(adjacentCell.v).trim();
+                                // If adjacent cell contains text (not just numbers), use it as the field label
+                                if (/[a-zA-Z]/.test(adjacentValue) && !adjacentValue.match(/^\d+(\.\d+)?$/)) {
+                                    cellFieldLabel = adjacentValue;
+                                    break;
+                                }
+                            }
+                        }
+                    }
+
+                    // Warn if there are multiple consecutive spaces (potential mismatch issue)
+                    if (/\s{2,}/.test(sourceValue) || /\s{2,}/.test(scrubbedValue)) {
+                        console.warn(`⚠️  Multiple spaces detected in Excel mapping at row ${row + 1}:`);
+                        console.warn(`   Source: "${sourceValue}"`);
+                        console.warn(`          visual: "${visualizeSpaces(sourceValue)}"`);
+                        console.warn(`   Scrubbed: "${scrubbedValue}"`);
+                        console.warn(`            visual: "${visualizeSpaces(scrubbedValue)}"`);
+                        console.warn(`   (Spaces shown as '·'. Consecutive-space runs wrapped in [ ] )`);
+                        console.warn(`   Please fix the spacing in the Excel file to ensure proper matching.`);
+                    }
+
+                    // Add the base mapping with field label
+                    addMapping(sourceValue, scrubbedValue, cellFieldLabel);
+
+                    // Check if this looks like an Excel date serial number (5-digit number)
+                    if (/^\d{5}$/.test(sourceValue) && /^\d{5}$/.test(scrubbedValue)) {
+                        const sourceDate = excelDateToJSDate(Number(sourceValue));
+                        const scrubbedDate = excelDateToJSDate(Number(scrubbedValue));
+
+                        if (sourceDate && scrubbedDate) {
+                            // Format as "Month Day, Year" (e.g., "August 1, 2025")
+                            const sourceFormatted = formatDate(sourceDate);
+                            const scrubbedFormatted = formatDate(scrubbedDate);
+                            addMapping(sourceFormatted, scrubbedFormatted, cellFieldLabel);
+                        }
+                    }
+
+                    // Check if this is a number that might need comma formatting
+                    const sourceNum = parseFloat(sourceValue);
+                    const scrubbedNum = parseFloat(scrubbedValue);
+                    if (!isNaN(sourceNum) && !isNaN(scrubbedNum)) {
+                        // Add comma-formatted version for numbers >= 1000
+                        if (Math.abs(sourceNum) >= 1000 || Math.abs(scrubbedNum) >= 1000) {
+                            const sourceCommad = formatNumberWithCommas(sourceNum);
+                            const scrubbedCommad = formatNumberWithCommas(scrubbedNum);
+                            if (sourceCommad !== sourceValue) {
+                                addMapping(sourceCommad, scrubbedCommad, cellFieldLabel);
+                            }
+                        }
+
+                        // Add currency-formatted version ($)
+                        const sourceCurrency = `$${formatNumberWithCommas(sourceNum)}`;
+                        const scrubbedCurrency = `$${formatNumberWithCommas(scrubbedNum)}`;
+                        addMapping(sourceCurrency, scrubbedCurrency, cellFieldLabel);
+                    }
+                }
+            }
+        }
+    }
+
+    return {
+        paystubFile: paystubName,
+        mappings
+    };
+}
+
+/**
+ * Convert Excel date serial number to JavaScript Date
+ */
+function excelDateToJSDate(serial: number): Date | null {
+    if (serial < 1 || serial > 100000) return null;
+    // Excel dates start from January 1, 1900 (with a leap year bug)
+    const excelEpoch = new Date(1899, 11, 30); // December 30, 1899
+    const date = new Date(excelEpoch.getTime() + serial * 86400000);
+    return date;
+}
+
+/**
+ * Format date as "Month Day, Year"
+ */
+function formatDate(date: Date): string {
+    const months = ['January', 'February', 'March', 'April', 'May', 'June',
+        'July', 'August', 'September', 'October', 'November', 'December'];
+    return `${months[date.getMonth()]} ${date.getDate()}, ${date.getFullYear()}`;
+}
+
+/**
+ * Format number with commas
+ */
+function formatNumberWithCommas(num: number): string {
+    const parts = num.toFixed(2).split('.');
+    parts[0] = parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+    return parts.join('.');
+}
+
+/**
+ * Visualize spaces inside a string to help locate consecutive spaces.
+ * Replaces every space with '·'. Consecutive runs are wrapped in [ ].
+ */
+function visualizeSpaces(value: string): string {
+    // First mark consecutive spaces
+    return value
+        .replace(/ {2,}/g, m => `[${m.replace(/ /g, '·')}]`)
+        .replace(/ (?=[^\[]|$)/g, '·'); // remaining single spaces
+}
+
+/**
+ * Handle JSON simplification mode for test fixtures
+ */
+async function handleJsonSimplification(options: CliArgs): Promise<void> {
+    // Validate required options
+    if (!options.testFixturesSimplifyJson || options.testFixturesSimplifyJson.length === 0) {
+        throw new Error('--test:fixtures:simplify_json requires at least one file path');
+    }
+
+    if (options.verbose) {
+        console.log('\n=== JSON Simplification Mode ===');
+        console.log(`Files: ${options.testFixturesSimplifyJson.join(', ')}`);
+    }
+
+    const propertiesToRemove = ['x', 'y', 'fontName', 'width', 'height', 'fontSize', 'styleFamily', 'isBold'];
+
+    for (const filePath of options.testFixturesSimplifyJson) {
+        if (!filePath.endsWith('.json')) {
+            console.warn(`Skipping non-JSON file: ${filePath}`);
+            continue;
+        }
+
+        if (options.verbose) {
+            console.log(`\n=== Processing: ${filePath} ===`);
+        }
+
+        // Read and parse the JSON file
+        const content = await readFile(filePath, 'utf8');
+        const jsonData = JSON.parse(content);
+
+        // Simplify the JSON by removing specified properties
+        const removedCount = simplifyJsonObject(jsonData, propertiesToRemove);
+
+        // Create output filename with .simplified.json extension
+        const outputPath = filePath.replace(/\.json$/, '.simplified.json');
+
+        // Write simplified JSON
+        await writeFile(outputPath, JSON.stringify(jsonData, null, 2), 'utf8');
+
+        console.log(`✓ Simplified ${filePath} -> ${outputPath} (removed ${removedCount} properties)`);
+    }
+
+    console.log('\n=== JSON Simplification Complete ===');
+}
+
+/**
+ * Recursively remove specified properties from JSON object
+ */
+function simplifyJsonObject(obj: any, propertiesToRemove: string[]): number {
+    let removedCount = 0;
+
+    if (Array.isArray(obj)) {
+        // Recursively process array elements
+        for (const item of obj) {
+            if (typeof item === 'object' && item !== null) {
+                removedCount += simplifyJsonObject(item, propertiesToRemove);
+            }
+        }
+    } else if (typeof obj === 'object' && obj !== null) {
+        // Remove empty/whitespace-only items from textItems/items arrays (reduces noise)
+        for (const arrayKey of ['textItems', 'items']) {
+            if (obj[arrayKey] && Array.isArray(obj[arrayKey])) {
+                const originalLength = obj[arrayKey].length;
+                obj[arrayKey] = obj[arrayKey].filter((item: any) => {
+                    if (item && typeof item === 'object' && typeof item.str === 'string') {
+                        const str = item.str;
+                        // Keep items that have non-whitespace content
+                        return str.trim().length > 0;
+                    }
+                    return true; // Keep non-string items
+                });
+                const filtered = originalLength - obj[arrayKey].length;
+                if (filtered > 0) {
+                    removedCount += filtered;
+                }
+            }
+        }
+
+        // Remove specified properties from this object
+        for (const prop of propertiesToRemove) {
+            if (obj.hasOwnProperty(prop)) {
+                delete obj[prop];
+                removedCount++;
+            }
+        }
+
+        // Recursively process nested objects/arrays
+        for (const key in obj) {
+            if (obj.hasOwnProperty(key)) {
+                const value = obj[key];
+                if (typeof value === 'object' && value !== null) {
+                    removedCount += simplifyJsonObject(value, propertiesToRemove);
+                }
+            }
+        }
+    }
+
+    return removedCount;
+}
+
+/**
+ * Handle PII scrubbing mode for test fixtures
+ */
+async function handlePiiScrubbing(options: CliArgs): Promise<void> {
+    // Validate required options
+    if (!options.testFixturesScrubPiiSource) {
+        throw new Error('--test:fixtures:scrub_pii_source is required when using --test:fixtures:scrub_pii');
+    }
+    if (!options.testFixturesScrubPiiPaystub) {
+        throw new Error('--test:fixtures:scrub_pii_paystub is required when using --test:fixtures:scrub_pii');
+    }
+    if (!options.testFixturesScrubPiiTarget || options.testFixturesScrubPiiTarget.length === 0) {
+        throw new Error('--test:fixtures:scrub_pii_target is required when using --test:fixtures:scrub_pii');
+    }
+
+    if (options.verbose) {
+        console.log('\n=== PII Scrubbing Mode ===');
+        console.log(`Source Excel: ${options.testFixturesScrubPiiSource}`);
+        console.log(`Paystub: ${options.testFixturesScrubPiiPaystub}`);
+        console.log(`Target files: ${options.testFixturesScrubPiiTarget.join(', ')}`);
+    }
+
+    // Parse the Excel file to get PII scrubbing mappings
+    const piiData = await parsePiiScrubbingExcel(
+        options.testFixturesScrubPiiSource,
+        options.testFixturesScrubPiiPaystub
+    );
+
+    if (options.verbose) {
+        console.log(`\nFound ${piiData.mappings.length} PII mappings:`);
+        piiData.mappings.forEach(m => {
+            const fieldInfo = m.fieldLabel ? ` [${m.fieldLabel}]` : '';
+            console.log(`  "${m.sourceValue}" => "${m.scrubbedValue}"${fieldInfo}`);
+        });
+    }
+
+    // Apply mappings to each target file
+    for (const targetFile of options.testFixturesScrubPiiTarget) {
+        if (options.verbose) {
+            console.log(`\n=== Processing target file: ${targetFile} ===`);
+        }
+
+        // Determine file type
+        const isJson = targetFile.endsWith('.json');
+        const isTxt = targetFile.endsWith('.txt');
+
+        if (!isJson && !isTxt) {
+            console.warn(`Skipping unsupported file type: ${targetFile}`);
+            continue;
+        }
+
+        // Read the file
+        let content = await readFile(targetFile, 'utf8');
+        const originalContent = content;
+        let replacementCount = 0;
+
+        // Sort mappings by source value length (longest first) to avoid partial replacements
+        const sortedMappings = [...piiData.mappings].sort(
+            (a, b) => b.sourceValue.length - a.sourceValue.length
+        );
+
+        if (isJson) {
+            // For JSON files, parse and only replace text in "str" properties and "text" fields
+            const jsonData = JSON.parse(content);
+            replacementCount = scrubJsonObject(jsonData, sortedMappings, options.verbose);
+
+            // Rebuild text blocks from scrubbed pagesDetailed to ensure consistency
+            if (jsonData.pagesDetailed && Array.isArray(jsonData.pagesDetailed)) {
+                for (const page of jsonData.pagesDetailed) {
+                    if (page && page.items && Array.isArray(page.items)) {
+                        // Reconstruct text from items
+                        const rebuiltText = page.items
+                            .map((item: any) => item.str || '')
+                            .join('');
+
+                        // Update the page text if it exists
+                        if (page.text !== undefined) {
+                            page.text = rebuiltText;
+                        }
+                    }
+                }
+
+                // Note: text property is not included in raw_pdf output (not used)
+                // No need to rebuild it
+            }
+
+            content = JSON.stringify(jsonData, null, 2);
+
+            // Automatically create a simplified JSON variant to aid verification
+            try {
+                const simplifiedData = JSON.parse(JSON.stringify(jsonData));
+                const propertiesToRemove = ['x', 'y', 'fontName', 'width', 'height', 'fontSize', 'styleFamily', 'isBold'];
+                const removedCount = simplifyJsonObject(simplifiedData, propertiesToRemove);
+                const simplifiedPath = targetFile.replace(/\.json$/, '.simplified.json');
+                await writeFile(simplifiedPath, JSON.stringify(simplifiedData, null, 2), 'utf8');
+                if (options.verbose) {
+                    console.log(`  Created simplified JSON: ${simplifiedPath} (removed ${removedCount} properties)`);
+                }
+            } catch (e) {
+                console.warn(`  Failed to create simplified JSON for ${targetFile}: ${(e as Error).message}`);
+            }
+        } else {
+            // For text files, apply each mapping globally
+            for (const mapping of sortedMappings) {
+                const regex = new RegExp(escapeRegExp(mapping.sourceValue), 'g');
+                const matches = content.match(regex);
+                if (matches) {
+                    content = content.replace(regex, mapping.scrubbedValue);
+                    replacementCount += matches.length;
+                    if (options.verbose) {
+                        console.log(`  Replaced ${matches.length}x: "${mapping.sourceValue}" => "${mapping.scrubbedValue}"`);
+                    }
+                }
+            }
+        }
+
+        // Write the scrubbed content back to the file
+        if (content !== originalContent) {
+            await writeFile(targetFile, content, 'utf8');
+            console.log(`✓ Scrubbed ${targetFile}: ${replacementCount} replacements made`);
+        } else {
+            console.log(`  No changes needed for ${targetFile}`);
+        }
+    }
+
+    console.log('\n=== PII Scrubbing Complete ===');
+}
+
+/**
+ * Recursively scrub PII from JSON object, only replacing text in "str" and "text" properties
+ * Uses field-label-aware replacement with table context tracking
+ * 
+ * Context-Aware Replacement Strategy:
+ * - Tracks the current field label by monitoring "str" values as we traverse the JSON
+ * - When a value is encountered, it's only replaced if:
+ *   1. A mapping exists for that source=>scrubbed value pair, AND
+ *   2. The mapping's field label matches the current field label context
+ * 
+ * Field Label Tracking:
+ * - Updates currentFieldLabel when encountering non-numeric text values
+ * - Excludes formatted numbers (e.g., "4,980.96"), currency ("$123.00"), percentages from being labels
+ * - This prevents values from being mistaken as labels
+ * 
+ * Example:
+ * When processing: {str: "Net Pay"}, {str: "4,980.96"}
+ * - First item sets currentFieldLabel = "Net Pay"
+ * - Second item has value "4,980.96" which won't update the label (it's a formatted number)
+ * - The mapping "4,980.96"=>"9,560.00" [Net Pay] will match and be applied
+ * - But mapping "4,980.96"=>"9,560.00" [C] will be skipped (wrong label)
+ * 
+ * @param obj - The JSON object to scrub (can be object, array, or primitive)
+ * @param mappings - Array of PII mappings with source, scrubbed, and optional field label
+ * @param verbose - Whether to log debug information about replacement decisions
+ * @param context - Current path context for debugging (array of keys)
+ * @param prevFieldLabel - Field label from parent/previous sibling for context
+ * @param tableContext - Current table name (e.g., "TimeOff", "Earnings") for multi-table fields
+ * @returns Number of replacements made
+ */
+function scrubJsonObject(obj: any, mappings: PiiScrubbingMapping[], verbose: boolean, context: string[] = [], prevFieldLabel?: string, tableContext?: string): number {
+    let replacementCount = 0;
+
+    if (typeof obj === 'string') {
+        return 0;
+    }
+
+    if (Array.isArray(obj)) {
+        let lastFieldLabel: string | undefined = prevFieldLabel;
+        let currentTableContext = tableContext;
+
+        for (let i = 0; i < obj.length; i++) {
+            const item = obj[i];
+            if (item && typeof item === 'object') {
+                // Check if this item indicates a table header/section
+                if (typeof item.str === 'string') {
+                    const str = item.str.trim();
+
+                    // Detect table section headers
+                    if (str === 'Time Off' || str.includes('Available') || str.includes('Plan Year')) {
+                        currentTableContext = 'TimeOff';
+                    } else if (str === 'Earnings' || str === 'Rate' || str === 'Hours') {
+                        currentTableContext = 'Earnings';
+                    } else if (str === 'Deductions') {
+                        currentTableContext = 'Deductions';
+                    } else if (str === 'Taxes') {
+                        currentTableContext = 'Taxes';
+                    }
+
+                    // If this item is a field label (not a number), update lastFieldLabel
+                    // CRITICAL: Must exclude all numeric formats to prevent values from being treated as labels
+                    // See detailed explanation in object processing section above
+                    if (str && !str.match(/^[\d,.$%-]+$/) && !str.match(/^\d+\/\d+\/\d+$/)) {
+                        lastFieldLabel = str;
+                    }
+                }
+                replacementCount += scrubJsonObject(item, mappings, verbose, context, lastFieldLabel, currentTableContext);
+            }
+        }
+    } else if (typeof obj === 'object' && obj !== null) {
+        let currentFieldLabel = prevFieldLabel;
+        let currentTableContext = tableContext;
+
+        for (const key in obj) {
+            if (obj.hasOwnProperty(key)) {
+                const value = obj[key];
+                if ((key === 'str' || key === 'text') && typeof value === 'string') {
+                    const trimmedValue = value.trim();
+
+                    // Check for table section headers
+                    if (trimmedValue === 'Time Off' || trimmedValue.includes('Available') || trimmedValue.includes('Plan Year') || value.includes('\nTime Off\n')) {
+                        currentTableContext = 'TimeOff';
+                    } else if (trimmedValue === 'Earnings' || trimmedValue === 'Rate' || trimmedValue === 'Hours' || value.includes('\nEarnings ')) {
+                        currentTableContext = 'Earnings';
+                    } else if (trimmedValue === 'Deductions' || value.includes('\nDeductions ')) {
+                        currentTableContext = 'Deductions';
+                    } else if (trimmedValue === 'Taxes' || value.includes('\nTaxes ')) {
+                        currentTableContext = 'Taxes';
+                    }
+
+                    // If this is a field label (not a number), update currentFieldLabel
+                    // CRITICAL: Must exclude all numeric formats to prevent values from being treated as labels
+                    // The regex /^[\d,.$%-]+$/ matches:
+                    // - Plain numbers: "123", "123.45"
+                    // - Formatted numbers: "1,234.56", "9,560.00"
+                    // - Currency: "$123.45", "-$45.00"
+                    // - Percentages: "12.5%"
+                    // Without this, "4,980.96" would be treated as a label, breaking context matching
+                    if (!trimmedValue.match(/^[\d,.$%-]+$/) && !trimmedValue.match(/^\d+\/\d+\/\d+$/)) {
+                        currentFieldLabel = trimmedValue;
+                    }
+
+                    let newValue = value;
+
+                    // Track which mappings were applied specially in text blocks
+                    const speciallyHandledMappings = new Set<PiiScrubbingMapping>();
+
+                    // For large text blocks, apply context-aware replacement by analyzing content
+                    if (key === 'text' && value.length > 500) {
+                        // This is likely a large text block - apply table-aware replacement
+                        for (const mapping of mappings) {
+                            if (mapping.fieldLabel && mapping.fieldLabel.toLowerCase() === 'sick') {
+                                // For SICK mappings, only replace in Time Off section
+                                const timeOffMatch = newValue.match(/Time Off[\s\S]*?(SICK\s+[\d.]+\s+[\d.]+)/);
+                                if (timeOffMatch) {
+                                    const regex = new RegExp(escapeRegExp(mapping.sourceValue), 'g');
+                                    // Only replace in the Time Off section
+                                    const timeOffStart = newValue.indexOf('Time Off');
+                                    if (timeOffStart !== -1) {
+                                        const beforeTimeOff = newValue.substring(0, timeOffStart);
+                                        const afterTimeOffStart = newValue.substring(timeOffStart);
+                                        // Find end marker - look for company info line
+                                        const endMarker = afterTimeOffStart.match(/\n[A-Za-z]+ Inc\. \|/);
+                                        const timeOffEnd = endMarker ? endMarker.index! : afterTimeOffStart.length;
+                                        const timeOffSection = afterTimeOffStart.substring(0, timeOffEnd);
+                                        const afterTimeOff = afterTimeOffStart.substring(timeOffEnd);
+
+                                        const scrubbedTimeOff = timeOffSection.replace(regex, mapping.scrubbedValue);
+                                        newValue = beforeTimeOff + scrubbedTimeOff + afterTimeOff;
+                                        if (scrubbedTimeOff !== timeOffSection) {
+                                            const matchCount = (scrubbedTimeOff.match(new RegExp(escapeRegExp(mapping.scrubbedValue), 'g')) || []).length -
+                                                (timeOffSection.match(new RegExp(escapeRegExp(mapping.scrubbedValue), 'g')) || []).length;
+                                            replacementCount += matchCount > 0 ? matchCount : 1;
+                                            if (verbose) {
+                                                console.log(`  Replaced in Time Off section: "${mapping.sourceValue}" => "${mapping.scrubbedValue}" [field: ${mapping.fieldLabel}]`);
+                                            }
+                                        }
+                                        speciallyHandledMappings.add(mapping);
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    for (const mapping of mappings) {
+                        // Skip if this mapping was already handled specially for text blocks
+                        if (speciallyHandledMappings.has(mapping)) {
+                            continue;
+                        }
+
+                        const regex = new RegExp(escapeRegExp(mapping.sourceValue), 'g');
+                        const matches = newValue.match(regex);
+                        if (matches) {
+                            let shouldReplace = true;
+                            // Only apply mapping if fieldLabel matches
+                            if (mapping.fieldLabel && mapping.fieldLabel.trim()) {
+                                // For fields that appear in multiple tables (like SICK), use table context
+                                const needsTableContext = mapping.fieldLabel.toLowerCase() === 'sick';
+
+                                if (needsTableContext && currentTableContext !== 'TimeOff') {
+                                    // SICK mapping should only apply in Time Off table
+                                    shouldReplace = false;
+                                    if (verbose) {
+                                        console.log(`  [DEBUG] Skipped mapping (wrong table): mapping.fieldLabel="${mapping.fieldLabel}" currentFieldLabel="${currentFieldLabel}" tableContext="${currentTableContext || '(none)'}" value="${value}" mapping="${mapping.sourceValue}"=>"${mapping.scrubbedValue}"`);
+                                    }
+                                } else if (!currentFieldLabel || mapping.fieldLabel.trim().toLowerCase() !== currentFieldLabel.trim().toLowerCase()) {
+                                    // Mapping has a field label - only apply if current context matches
+                                    // EXCEPTION: For small standalone values (< 100 chars) that match exactly, apply anyway
+                                    // This handles cases like "PO BOX 121270" appearing as standalone str values
+                                    if (trimmedValue.length < 100 && trimmedValue === mapping.sourceValue) {
+                                        // Allow replacement for exact matches of short standalone values
+                                        shouldReplace = true;
+                                        if (verbose) {
+                                            console.log(`  [DEBUG] Allowing standalone exact match: mapping.fieldLabel="${mapping.fieldLabel}" currentFieldLabel="${currentFieldLabel}" value="${trimmedValue}" mapping="${mapping.sourceValue}"=>"${mapping.scrubbedValue}"`);
+                                        }
+                                    } else {
+                                        shouldReplace = false;
+                                        if (verbose) {
+                                            console.log(`  [DEBUG] Skipped mapping: mapping.fieldLabel="${mapping.fieldLabel}" currentFieldLabel="${currentFieldLabel}" tableContext="${currentTableContext || '(none)'}" value="${value}" mapping="${mapping.sourceValue}"=>"${mapping.scrubbedValue}"`);
+                                        }
+                                    }
+                                } else if (verbose) {
+                                    console.log(`  [DEBUG] Field label match: mapping.fieldLabel="${mapping.fieldLabel}" currentFieldLabel="${currentFieldLabel}" tableContext="${currentTableContext || '(none)'}" value="${value}" mapping="${mapping.sourceValue}"=>"${mapping.scrubbedValue}"`);
+                                }
+                            }
+                            if (shouldReplace) {
+                                newValue = newValue.replace(regex, mapping.scrubbedValue);
+                                replacementCount += matches.length;
+                                if (verbose) {
+                                    const labelInfo = mapping.fieldLabel ? ` [field: ${mapping.fieldLabel}]` : '';
+                                    const tableInfo = currentTableContext ? ` [table: ${currentTableContext}]` : '';
+                                    console.log(`  Replaced ${matches.length}x in \"${key}\": \"${mapping.sourceValue}\" => \"${mapping.scrubbedValue}\"${labelInfo}${tableInfo}`);
+                                }
+                            }
+                        }
+                    }
+                    obj[key] = newValue;
+                } else if (typeof value === 'object' && value !== null) {
+                    replacementCount += scrubJsonObject(value, mappings, verbose, context, currentFieldLabel, currentTableContext);
+                }
+            }
+        }
+    }
+    return replacementCount;
+}
+
+/**
+ * Escape special regex characters in a string
+ */
+function escapeRegExp(string: string): string {
+    return string.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
 /**
@@ -42,6 +784,18 @@ export async function main(args?: string[]): Promise<void> {
     }
 
     try {
+        // Handle JSON simplification mode for test fixtures
+        if (options.testFixturesSimplifyJson) {
+            await handleJsonSimplification(options);
+            return;
+        }
+
+        // Handle PII scrubbing mode for test fixtures
+        if (options.testFixturesScrubPii) {
+            await handlePiiScrubbing(options);
+            return;
+        }
+
         // Ensure we have at least one way to locate input
         if (!options.directory && !options.file && !options.inputRawPdfFile) {
             throw new Error('You must provide either --directory, --file, or --input:raw_pdf');
@@ -69,7 +823,7 @@ export async function main(args?: string[]): Promise<void> {
 
         // Load extraction rules if not in raw output mode
         let rules = null;
-        if (!options.outputRawText && !options.outputRawPdf && !options.outputUnprocessedText) {
+        if (!options.outputRawText && !options.outputRawPdf && !options.outputRawTableText) {
             const rulesPath = options.payDataRegexParsingRules || 'src/regex.rules.json';
             rules = await loadRules(rulesPath);
             if (options.verbose) {
@@ -109,7 +863,7 @@ export async function main(args?: string[]): Promise<void> {
                         }
                         text = text.replace(/\r\n/g, '\n').replace(/\r/g, '\n');
                         rawTexts.push({ file: basename(filePath), text });
-                    } else if (options.outputUnprocessedText || rules) {
+                    } else if (options.outputRawTableText || rules) {
                         // For unprocessed text or extraction, process pagesDetailed through table parsing
                         // This allows PII to be scrubbed from the pagesDetailed data while still getting
                         // properly formatted table output
@@ -122,7 +876,7 @@ export async function main(args?: string[]): Promise<void> {
                         text = processRawPdfPages(rawObj.pagesDetailed, options.verbose);
                         text = text.replace(/\r\n/g, '\n').replace(/\r/g, '\n');
 
-                        if (options.outputUnprocessedText) {
+                        if (options.outputRawTableText) {
                             unprocessedTexts.push({ file: basename(filePath), text });
                         } else if (options.outputUnformatted && rules) {
                             const extractedData = extractPayData(text, rules, options.verbose);
@@ -182,10 +936,14 @@ export async function main(args?: string[]): Promise<void> {
                     try {
                         if (typeof pdfMod === 'function') {
                             fullObj = await pdfMod(buffer);
+                            // Remove text property entirely as it's not used
+                            delete fullObj.text;
                             // augment with original binary
                             fullObj.binaryBase64 = buffer.toString('base64');
                         } else if (typeof pdfMod.default === 'function') {
                             fullObj = await pdfMod.default(buffer);
+                            // Remove text property entirely as it's not used
+                            delete fullObj.text;
                             fullObj.binaryBase64 = buffer.toString('base64');
                         } else {
                             const Parser = pdfMod.PDFParse || pdfMod.default || pdfMod.parser || pdfMod.Parser;
@@ -275,9 +1033,10 @@ export async function main(args?: string[]): Promise<void> {
                                 pagesDetailed.push({ number: p, width: viewport.width, height: viewport.height, textItems: items, horizontalRules: rules, styles: pageStyles });
                             }
                             // Conditionally include binaryBase64 based on flag
-                            fullObj = options.outputRawPdfOmitBinary
-                                ? { numpages, info, text, pagesDetailed }
-                                : { numpages, info, text, pagesDetailed, binaryBase64: buffer.toString('base64') };
+                            // Note: text property is omitted entirely as it's not used
+                            fullObj = options.outputRawPdfIncludeBinary
+                                ? { numpages, info, pagesDetailed, binaryBase64: buffer.toString('base64') }
+                                : { numpages, info, pagesDetailed };
                         }
                     } finally {
                         console.warn = originalWarn;
@@ -297,7 +1056,7 @@ export async function main(args?: string[]): Promise<void> {
                     if (options.outputRawText) {
                         // Store raw text for output
                         rawTexts.push({ file: basename(filePath), text });
-                    } else if (options.outputUnprocessedText) {
+                    } else if (options.outputRawTableText) {
                         // Store parsed/table-formatted text for output (before regex extraction)
                         unprocessedTexts.push({ file: basename(filePath), text });
                     } else if (options.outputUnformatted) {
@@ -372,7 +1131,7 @@ export async function main(args?: string[]): Promise<void> {
                 await writeFile(resolvedPath, content, 'utf8');
                 console.log(`\nRaw PDF text written to: ${resolvedPath}`);
             }
-        } else if (options.outputUnprocessedText) {
+        } else if (options.outputRawTableText) {
             const content = unprocessedTexts.length === 1
                 ? unprocessedTexts[0].text
                 : unprocessedTexts.map(ut => `===== ${ut.file} =====\n${ut.text}`).join('\n\n');
@@ -443,7 +1202,7 @@ export async function main(args?: string[]): Promise<void> {
         }
 
         // Summary (structured parse currently not implemented, so results may be empty)
-        console.log(`\nProcessed ${options.outputRawPdf ? rawPdfObjects.length : options.outputRawText ? rawTexts.length : options.outputUnprocessedText ? unprocessedTexts.length : options.outputUnformatted ? unformattedDataList.length : extractedDataList.length || results.length} of ${filesToProcess.length} file(s)`);
+        console.log(`\nProcessed ${options.outputRawPdf ? rawPdfObjects.length : options.outputRawText ? rawTexts.length : options.outputRawTableText ? unprocessedTexts.length : options.outputUnformatted ? unformattedDataList.length : extractedDataList.length || results.length} of ${filesToProcess.length} file(s)`);
 
     } catch (error) {
         console.error('Error:', error instanceof Error ? error.message : String(error));
@@ -484,9 +1243,9 @@ function parseCommandLine(args: string[] | undefined): CliArgs {
         .option('--pdf-content:raw-text', 'Use pdf-parse default text extraction (no custom grouping)', false)
         .option('--output:file <path>', 'Output file path/name for raw or structured data')
         .option('--output:raw_text', 'Write raw parsed PDF text to output file (no data filtering)', false)
-        .option('--output:raw_pdf', 'Output full pdf-parse content object (metadata + text) for test generation', false)
-        .option('--output:raw_pdf_omit_binary', 'Omit binaryBase64 from raw_pdf output (keeps only structured data)', false)
-        .option('--output:unprocessed_text', 'Output parsed table text without regex extraction', false)
+        .option('--output:raw_pdf', 'Output pdf-parse content object without binary (metadata + structured data)', false)
+        .option('--output:raw_pdf_include_binary', 'Include binaryBase64 in raw_pdf output (for complete reproduction)', false)
+        .option('--output:raw_table_text', 'Output parsed table text without regex extraction', false)
         .option('--output:unformatted', 'Output raw pay data object from regex extraction (unformatted)', false)
         .option('--output:console', 'Output raw parsed PDF text or raw PDF object to console instead of file', false)
         .option('--output:csv', 'Output extracted pay data in CSV format (default if no output mode specified)', false)
@@ -494,7 +1253,12 @@ function parseCommandLine(args: string[] | undefined): CliArgs {
         .option('--output:excel', 'Output extracted pay data in Excel (.xlsx) format', false)
         .option('-o, --output <path>', 'Output file path')
         .option('-v, --verbose', 'Verbose logging', false)
-        .option('--continue', 'Continue on errors during batch processing', false);
+        .option('--continue', 'Continue on errors during batch processing', false)
+        .option('--test:fixtures:scrub_pii', 'Scrub PII from test fixture files for safe testing', false)
+        .option('--test:fixtures:scrub_pii_source <path>', 'Path to Excel file containing PII scrubbing data')
+        .option('--test:fixtures:scrub_pii_paystub <name>', 'Name of paystub in source file to use for PII scrubbing')
+        .option('--test:fixtures:scrub_pii_target <files...>', 'Test fixture file(s) to scrub (.json or .txt)')
+        .option('--test:fixtures:simplify_json <files...>', 'Simplify JSON fixture files by removing position/style properties');
 
     program.parse(args || process.argv);
     const rawOpts = program.opts<Record<string, any>>();
@@ -506,25 +1270,30 @@ function parseCommandLine(args: string[] | undefined): CliArgs {
         payDataRegexParsingRules: rawOpts['payData:regexParsingRules'] ?? rawOpts.payDataRegexParsingRules ?? 'src/regex.rules.json',
         outputFile: rawOpts['output:file'] ?? rawOpts.outputFile,
         outputRawText: rawOpts['output:raw_text'] ?? rawOpts.outputRawText ?? false,
-        outputUnprocessedText: rawOpts['output:unprocessed_text'] ?? rawOpts.outputUnprocessedText ?? false,
+        outputRawTableText: rawOpts['output:raw_table_text'] ?? rawOpts.outputRawTableText ?? false,
         outputUnformatted: rawOpts['output:unformatted'] ?? rawOpts.outputUnformatted ?? false,
         outputConsole: rawOpts['output:console'] ?? rawOpts.outputConsole ?? false,
         outputCsv: rawOpts['output:csv'] ?? rawOpts.outputCsv ?? false,
         outputJson: rawOpts['output:json'] ?? rawOpts.outputJson ?? false,
         outputExcel: rawOpts['output:excel'] ?? rawOpts.outputExcel ?? false,
         outputRawPdf: rawOpts['output:raw_pdf'] ?? rawOpts.outputRawPdf ?? false,
-        outputRawPdfOmitBinary: rawOpts['output:raw_pdf_omit_binary'] ?? rawOpts.outputRawPdfOmitBinary ?? false,
+        outputRawPdfIncludeBinary: rawOpts['output:raw_pdf_include_binary'] ?? rawOpts.outputRawPdfIncludeBinary ?? false,
         inputRawPdfFile: rawOpts['input:raw_pdf'] ?? rawOpts.inputRawPdf ?? undefined,
+        testFixturesScrubPii: rawOpts['test:fixtures:scrub_pii'] ?? rawOpts.testFixturesScrubPii ?? false,
+        testFixturesScrubPiiSource: rawOpts['test:fixtures:scrub_pii_source'] ?? rawOpts.testFixturesScrubPiiSource ?? undefined,
+        testFixturesScrubPiiPaystub: rawOpts['test:fixtures:scrub_pii_paystub'] ?? rawOpts.testFixturesScrubPiiPaystub ?? undefined,
+        testFixturesScrubPiiTarget: rawOpts['test:fixtures:scrub_pii_target'] ?? rawOpts.testFixturesScrubPiiTarget ?? undefined,
+        testFixturesSimplifyJson: rawOpts['test:fixtures:simplify_json'] ?? rawOpts.testFixturesSimplifyJson ?? undefined,
     } as CliArgs;
 
-    // If user requests omit-binary for raw PDF, imply raw PDF output mode
-    if (options.outputRawPdfOmitBinary && !options.outputRawPdf) {
+    // If user requests include-binary for raw PDF, imply raw PDF output mode
+    if (options.outputRawPdfIncludeBinary && !options.outputRawPdf) {
         options.outputRawPdf = true;
     }
 
     // If no specific output mode is specified, default to CSV format
     const hasOutputMode = options.outputRawPdf || options.outputRawText ||
-        options.outputUnprocessedText || options.outputUnformatted ||
+        options.outputRawTableText || options.outputUnformatted ||
         options.outputCsv || options.outputJson || options.outputExcel;
     if (!hasOutputMode) {
         options.outputCsv = true;
