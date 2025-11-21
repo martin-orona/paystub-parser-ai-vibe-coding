@@ -45,6 +45,214 @@ This parser extracts structured tables from PDF paystubs using the following rul
 - Side‑by‑side tables (Earnings vs Deductions) share overlapping Y ranges but are disambiguated by anchoring on the first column label's X position and only selecting header labels on the same row and to the right of that anchor.
 - The algorithm is generic and can be extended to other tables with similar structure
 
+## Table Boundary Detection Algorithm
+
+This section describes the precise algorithm for determining table boundaries from PDF structure.
+
+### Step 1: Find the Header Row (Bold Text)
+
+Search for bold text items that form the table header. For example, the Earnings table header:
+
+```json
+[
+  {
+    "str": "Earnings",
+    "x": 30.024,
+    "y": 447.912,
+    "fontName": "g_d0_f3",
+    "width": 31.116109999999995,
+    "height": 7.999,
+    "fontSize": 7.999,
+    "styleFamily": "serif",
+    "isBold": false
+  },
+  {
+    "str": "Rate",
+    "x": 89.568,
+    "y": 447.912,
+    "fontName": "g_d0_f3",
+    "width": 15.990000999999998,
+    "height": 7.999,
+    "fontSize": 7.999,
+    "styleFamily": "serif",
+    "isBold": false
+  },
+  {
+    "str": "Hours",
+    "x": 140.04,
+    "y": 447.912,
+    "fontName": "g_d0_f3",
+    "width": 21.333333,
+    "height": 7.999,
+    "fontSize": 7.999,
+    "styleFamily": "serif",
+    "isBold": false
+  },
+  {
+    "str": "Amount",
+    "x": 177.12,
+    "y": 447.912,
+    "fontName": "g_d0_f3",
+    "width": 27.9965,
+    "height": 7.999,
+    "fontSize": 7.999,
+    "styleFamily": "serif",
+    "isBold": false
+  },
+  {
+    "str": "YTD",
+    "x": 275.904,
+    "y": 447.912,
+    "fontName": "g_d0_f3",
+    "width": 16.885889,
+    "height": 7.999,
+    "fontSize": 7.999,
+    "styleFamily": "serif",
+    "isBold": false
+  }
+]
+```
+
+### Step 2: Find the Footer/Summary Row (Bold Text)
+
+Search for bold text items that match the table's first column name. For example, the Earnings table summary row:
+
+```json
+[
+  {
+    "str": "Gross Earnings",
+    "x": 30.024,
+    "y": 357.912,
+    "fontName": "g_d0_f3",
+    "width": 53.11335999999998,
+    "height": 7.999,
+    "fontSize": 7.999,
+    "styleFamily": "serif",
+    "isBold": false
+  },
+  {
+    "str": "80.00",
+    "x": 143.352,
+    "y": 357.912,
+    "fontName": "g_d0_f3",
+    "width": 17.997749999999996,
+    "height": 7.999,
+    "fontSize": 7.999,
+    "styleFamily": "serif",
+    "isBold": false
+  },
+  {
+    "str": "11,210.00",
+    "x": 177.12,
+    "y": 357.912,
+    "fontName": "g_d0_f3",
+    "width": 27.99649999999999,
+    "height": 7.999,
+    "fontSize": 7.999,
+    "styleFamily": "serif",
+    "isBold": false
+  },
+  {
+    "str": "34,200.00",
+    "x": 260.856,
+    "y": 357.912,
+    "fontName": "g_d0_f3",
+    "width": 31.995999999999988,
+    "height": 7.999,
+    "fontSize": 7.999,
+    "styleFamily": "serif",
+    "isBold": false
+  }
+]
+```
+
+**Note**: The Time Off table does not have a summary row or footer rule.
+
+### Step 3: Find the Header Rules (Horizontal Lines)
+
+Header rules are horizontal lines that:
+- Share the same Y position as the header row (within tolerance)
+- Start at the X position of their respective columns
+- Have width matching their column width
+
+For example, the Earnings table header rules:
+
+```json
+[
+  {
+    "y": 447.912,
+    "x1": 30.024,
+    "x2": 89.568
+  },
+  {
+    "y": 447.912,
+    "x1": 89.568,
+    "x2": 140.04
+  },
+  {
+    "y": 447.912,
+    "x1": 177.12,
+    "x2": 275.904
+  }
+]
+```
+
+### Step 4: Determine Y Boundaries
+
+**Top boundary**: Calculated from the first header text item:
+```
+topY = headerY + headerHeight
+```
+For example: `topY = 447.912 + 7.999 = 455.911`
+
+**Bottom boundary**: Determined by the footer/summary row's Y position:
+```
+bottomY = summaryRowY
+```
+For example: `bottomY = 357.912`
+
+### Step 5: Determine X Boundaries
+
+**Left boundary**: The X position of the leftmost header text item.
+```
+tableX1 = leftmostHeaderItem.x
+```
+For example: `tableX1 = 30.024`
+
+**Right boundary**: The X position plus width of the rightmost header text item, plus tolerance.
+```
+tableX2 = (rightmostHeaderItem.x + rightmostHeaderItem.width) + tolerance
+```
+
+For example, given the YTD header:
+```json
+{
+  "str": "YTD",
+  "x": 275.904,
+  "width": 16.885889
+}
+```
+
+The calculated boundary is:
+```
+tableX2 = 275.904 + 16.885889 + tolerance
+       = 292.789889 + tolerance
+```
+
+**Tolerance**: A configurable buffer (default: 5 pixels) is added to accommodate data values that extend slightly beyond the header label due to:
+- Font kerning differences between header and data fonts
+- Alignment variations between rows
+- PDF rendering precision
+
+This tolerance is controlled by the `--parsing:table_content_boundary_tolerance` CLI option.
+
+With the default 5-pixel tolerance:
+```
+tableX2 = 292.789889 + 5 = 297.789889
+```
+
+This ensures that data items positioned slightly beyond the header (e.g., "1,650.00" at x=278.856) are correctly included in the table.
+
 ## Implementation Notes
 - Bold text is detected by PDF font name (inferred from header row)
 - Horizontal rules are detected from PDF drawing operators (rectangles with small height, large width)

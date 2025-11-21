@@ -14,6 +14,7 @@ interface CliArgs {
     filePatternFlags?: string;
     inputRawPdfFile?: string; // --input:raw_pdf <path>
     payDataRegexParsingRules?: string;
+    parsingTableContentBoundaryTolerance?: number; // --parsing:table_content_boundary_tolerance <pixels>
     output?: string;
     outputFile?: string; // --output:file <path|name>
     outputRawText?: boolean; // --output:raw_text
@@ -873,7 +874,7 @@ export async function main(args?: string[]): Promise<void> {
 
                         // Process through table parsing logic using the structured page data
                         const { processRawPdfPages } = await import('./parser.js');
-                        text = processRawPdfPages(rawObj.pagesDetailed, options.verbose);
+                        text = processRawPdfPages(rawObj.pagesDetailed, options.verbose, options.parsingTableContentBoundaryTolerance);
                         text = text.replace(/\r\n/g, '\n').replace(/\r/g, '\n');
 
                         if (options.outputUnprocessedTableText) {
@@ -1239,6 +1240,7 @@ function parseCommandLine(args: string[] | undefined): CliArgs {
         .option('--file-pattern <regex>', 'Regex pattern to filter files')
         .option('--file-pattern-flags <flags>', 'Regex flags (e.g., "i", "im")')
         .option('--pay-data:regex-parsing-rules <path>', 'JSON file with regex parsing rules', 'src/regex.rules.json')
+        .option('--parsing:table_content_boundary_tolerance <pixels>', 'Tolerance in pixels for table content boundary (right edge)', '5')
         .option('--pdf-content:include-horizontal-lines', 'Include horizontal line markers in extracted text', false)
         .option('--pdf-content:raw-text', 'Use pdf-parse default text extraction (no custom grouping)', false)
         .option('--output:file <path>', 'Output file path/name for raw or structured data')
@@ -1268,6 +1270,7 @@ function parseCommandLine(args: string[] | undefined): CliArgs {
         pdfContentIncludeHorizontalLines: rawOpts['pdfContent:includeHorizontalLines'] ?? rawOpts.pdfContentIncludeHorizontalLines ?? false,
         pdfContentRawText: rawOpts['pdfContent:rawText'] ?? rawOpts.pdfContentRawText ?? false,
         payDataRegexParsingRules: rawOpts['payData:regexParsingRules'] ?? rawOpts.payDataRegexParsingRules ?? 'src/regex.rules.json',
+        parsingTableContentBoundaryTolerance: parseInt(rawOpts['parsing:table_content_boundary_tolerance'] || rawOpts.parsingTableContentBoundaryTolerance || '5', 10),
         outputFile: rawOpts['output:file'] ?? rawOpts.outputFile,
         outputRawText: rawOpts['output:raw_text'] ?? rawOpts.outputRawText ?? false,
         outputUnprocessedTableText: rawOpts['output:unprocessed_table_text'] ?? rawOpts.outputUnprocessedTableText ?? false,

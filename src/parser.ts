@@ -387,7 +387,7 @@ async function extractTextWithoutHorizontalLines(dataBuffer: Buffer, pdfParse: a
  * Shared table formatting logic that works on structured page data
  * This allows both live PDF parsing and raw_pdf JSON fixtures to use the same logic
  */
-function formatPagesWithTables(pages: Array<{ items: Array<{ x: number; y: number; str: string; fontName?: string }>; rules: Array<{ y: number; x1: number; x2: number }> }>, verbose?: boolean): string {
+function formatPagesWithTables(pages: Array<{ items: Array<{ x: number; y: number; str: string; fontName?: string }>; rules: Array<{ y: number; x1: number; x2: number }> }>, verbose?: boolean, tableContentBoundaryTolerance: number = 5): string {
     type Item = { x: number; y: number; str: string; fontName?: string };
     type Rule = { y: number; x1: number; x2: number };
     type Row = { y: number; items: Item[] };
@@ -625,7 +625,7 @@ function formatPagesWithTables(pages: Array<{ items: Array<{ x: number; y: numbe
         }
 
         return discoveredTables;
-    }; const findTableOnPage = (items: Item[], rules: Rule[], tableLabels: string[], firstColName: string, minLabels = 3, xRange?: { x1: number; x2: number }) => {
+    }; const findTableOnPage = (items: Item[], rules: Rule[], tableLabels: string[], firstColName: string, minLabels = 3, xRange?: { x1: number; x2: number }, boundaryTolerance: number = 5) => {
         const rows = groupByY(items, 4);
         const findHeader = () => {
             for (let i = 0; i < rows.length; i++) {
@@ -730,6 +730,10 @@ function formatPagesWithTables(pages: Array<{ items: Array<{ x: number; y: numbe
                         tableX1 = Math.max(tableX1, xRange.x1);
                         tableX2 = Math.min(tableX2, xRange.x2);
                     }
+                    // Add configurable tolerance to the right boundary to capture data that extends slightly beyond the underline
+                    // This handles cases where values in the rightmost column (e.g., YTD) start slightly to the right of the header
+                    // due to font kerning differences, alignment variations, or PDF rendering precision
+                    tableX2 += boundaryTolerance;
                     if (verbose) {
                         console.log(`DEBUG: Found ${bestRules.length} underline rules at y=${bestY.toFixed(2)}`);
                         bestRules.forEach((r, i) => console.log(`  Rule ${i}: x1=${r.x1.toFixed(2)}, x2=${r.x2.toFixed(2)}, width=${(r.x2 - r.x1).toFixed(2)}`));
@@ -950,7 +954,7 @@ function formatPagesWithTables(pages: Array<{ items: Array<{ x: number; y: numbe
 
         // Extract each discovered table
         for (const tableSpec of discoveredTables) {
-            const table = findTableOnPage(items, rules, tableSpec.labels, tableSpec.firstCol, tableSpec.minLabels, { x1: tableSpec.x1, x2: tableSpec.x2 });
+            const table = findTableOnPage(items, rules, tableSpec.labels, tableSpec.firstCol, tableSpec.minLabels, { x1: tableSpec.x1, x2: tableSpec.x2 }, tableContentBoundaryTolerance);
             if (table) {
                 // Use the first column name for the summary label (may be prefixed with "Total" or "Gross")
                 const summaryLabel = tableSpec.firstCol;
@@ -986,7 +990,7 @@ function formatPagesWithTables(pages: Array<{ items: Array<{ x: number; y: numbe
  * @param pagesDetailed - Array of page objects from raw_pdf JSON extraction
  * @returns Formatted text with tables and metadata
  */
-export function processRawPdfPages(pagesDetailed: Array<any>, verbose?: boolean): string {
+export function processRawPdfPages(pagesDetailed: Array<any>, verbose?: boolean, tableContentBoundaryTolerance: number = 5): string {
     // The pagesDetailed structure from raw_pdf includes all the data needed for table processing
     // We just need to call the same internal logic that extractTextWithoutHorizontalLines uses
 
@@ -1018,7 +1022,7 @@ export function processRawPdfPages(pagesDetailed: Array<any>, verbose?: boolean)
     });
 
     // Delegate to shared table formatting function
-    return formatPagesWithTables(pages, verbose);
+    return formatPagesWithTables(pages, verbose, tableContentBoundaryTolerance);
 }
 
 // Placeholder structured parse function (not implemented yet)
