@@ -749,8 +749,20 @@ function formatPagesWithTables(pages: Array<{ items: Array<{ x: number; y: numbe
 
                     // Find body end rule (footer/summary separator)
                     // Strategy: Merge adjacent rules at same Y, then find full-width rules (spanning >75% of table width)
+                    // But first, check if there's another table header below us (which would be the natural boundary)
+                    const nextTableHeader = items.find(it =>
+                        it.y < bestY - 10 && // Below current table header
+                        it.x >= 50 && it.x <= 600 && // Reasonable X range for headers
+                        it.fontName === boldFont &&
+                        ['Earnings', 'Deductions', 'Taxes', 'Direct Deposits', 'Time Off'].some(keyword =>
+                            it.str.toLowerCase().includes(keyword.toLowerCase())
+                        ) &&
+                        it.str.toLowerCase() !== firstColName.toLowerCase() // Not our own table name
+                    );
+                    const maxSearchY = nextTableHeader ? nextTableHeader.y : 0; // Don't look for rules below the next table
+
                     // Merge rules at same Y (within 1px) and adjacent X (gap ≤ 8px)
-                    const rulesbelowHeader = rules.filter(r => r.y < bestY - 10);
+                    const rulesbelowHeader = rules.filter(r => r.y < bestY - 10 && r.y > maxSearchY);
                     const footerRulesByY = new Map<number, Rule[]>();
                     for (const r of rulesbelowHeader) {
                         let foundY: number | undefined;
@@ -859,8 +871,19 @@ function formatPagesWithTables(pages: Array<{ items: Array<{ x: number; y: numbe
                         bodyBottomY = hasBoldAtSeparator ? bodyEndRule.y : bodyEndRule.y - 1;
                     } else {
                         // No end rule and no summary row found
-                        if (verbose) {
-                            console.log(`DEBUG: No end rule or summary row found for table ${firstColName}`);
+                        // Use the next table header if we found one, otherwise use conservative default
+                        if (nextTableHeader) {
+                            // Set boundary to just above the next table header
+                            bodyBottomY = nextTableHeader.y + 5;
+                            if (verbose) {
+                                console.log(`DEBUG: No end rule or summary row found for table ${firstColName}, using next table header at y=${nextTableHeader.y.toFixed(2)} (boundary=${bodyBottomY.toFixed(2)})`);
+                            }
+                        } else {
+                            // No next table found either - use a conservative default (20px below header)
+                            bodyBottomY = bestY - 20;
+                            if (verbose) {
+                                console.log(`DEBUG: No end rule, summary row, or next table found for table ${firstColName}, using conservative boundary 20px below header (y=${bodyBottomY.toFixed(2)})`);
+                            }
                         }
                     }
                     if (verbose) {

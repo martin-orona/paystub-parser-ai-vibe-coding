@@ -345,6 +345,37 @@ This approach handles tables where the summary row appears without a horizontal 
 
 **Table Discovery**: The generic discovery algorithm marks Y positions as "used" (to prevent duplicate detection within 20px tolerance) ONLY when a table is successfully discovered. This prevents false-positive blocking where processed non-table rows would incorrectly prevent nearby actual table headers from being discovered.
 
+### Empty Table Handling and Cross-Table Boundary Prevention
+
+When a table has no body rows (e.g., a Deductions table showing only "No Deductions") and no footer rule, special logic prevents the parser from incorrectly including content from the next table below.
+
+**Problem**: Without a footer rule to mark the end of an empty table, the boundary detection could mistakenly use a footer rule from a different table further down the page. For example:
+
+```
+Deductions table header (y=447.91)
+  "No Deductions" row (y=429.91)
+  [no footer rule here]
+Direct Deposits table header (y=409.10)  ← Should be the boundary
+  BANK OF AMERICA row (y=400.10)
+  Direct Deposits footer rule (y=391.10)  ← Was being used incorrectly
+```
+
+Without protection, the parser would find the rule at y=391.10 and include everything from y=391.10 to y=447.91, capturing the Direct Deposits header and data rows within the Deductions table.
+
+**Solution**: Before searching for footer rules, detect if another table header exists below the current table:
+
+1. **Search for next table header**: Look for bold text items below the current header that match known table keywords ('Earnings', 'Deductions', 'Taxes', 'Direct Deposits', 'Time Off')
+2. **Limit footer rule search**: Only consider footer rules ABOVE the next table header (filter: `r.y > nextTableHeaderY`)
+3. **Use next header as boundary**: If no footer rule is found AND a next table header exists, set `bodyBottomY = nextTableHeaderY + 5` to establish a boundary just above the next table
+4. **Conservative fallback**: If no footer rule AND no next header found, use `bodyBottomY = headerY - 20` as a conservative default
+
+This ensures that:
+- Empty tables don't bleed into subsequent tables
+- Footer rules are only used when they actually belong to the current table
+- Table boundaries remain clean even when structural markers (footer rules, summary rows) are absent
+
+**Implementation**: Added in `findTableOnPage()` function, lines 750-765 and 880-897 in `src/parser.ts`.
+
 
 ## Metadata section (no underline rules)
 
