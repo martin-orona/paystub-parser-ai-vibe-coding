@@ -63,8 +63,10 @@ export function extractMetadataSection(items: any[]): string {
         .sort((a, b) => b.y - a.y);
 
     // Parse label-value pairs
-    // Labels are regular font (f1), values are bold (f3)
-    // They appear in pairs by X position
+    // Labels are typically regular font (f1), values are typically bold (f3)
+    // But some files may have different patterns, so we also look for:
+    // - Label followed by value within reasonable X distance (label ends with ':')
+    // - Any two adjacent items where the first looks like a label
     const pairs: Array<{ label: string; value: string }> = [];
 
     for (const row of rows) {
@@ -79,8 +81,8 @@ export function extractMetadataSection(items: any[]): string {
                 continue;
             }
 
-            // Check if current is a label (regular font)
-            const isLabel = curr.fontName?.includes('f1');
+            // Check if current is a label (regular font preferred, but accept others)
+            const isLabel = curr.fontName?.includes('f1') || curr.str.trim().endsWith(':');
             if (!isLabel) {
                 continue;
             }
@@ -94,11 +96,18 @@ export function extractMetadataSection(items: any[]): string {
                 }
             }
 
-            // Check if the value is in bold font (f3)
-            const isValue = valueItem && valueItem.fontName?.includes('f3');
+            // Accept value if it exists and is either:
+            // - In bold font (f3) - the typical pattern
+            // - Within reasonable X distance from label (< 150 pixels)
+            // - Not a label itself (doesn't end with ':')
+            if (valueItem) {
+                const isTypicalBoldValue = valueItem.fontName?.includes('f3');
+                const isCloseEnough = Math.abs(valueItem.x - curr.x) < 150;
+                const isNotLabel = !valueItem.str.trim().endsWith(':');
 
-            if (isValue && valueItem) {
-                pairs.push({ label: curr.str, value: valueItem.str });
+                if ((isTypicalBoldValue || (isCloseEnough && isNotLabel)) && valueItem.str.trim()) {
+                    pairs.push({ label: curr.str.replace(/:$/, ''), value: valueItem.str });
+                }
             }
         }
     }
@@ -180,19 +189,40 @@ export function extractTimeOffTable(items: any[], rules: any[]): Array<{ [key: s
 
     if (!timeOffItem || !availableItem || !toUseItem || !planYearItem || !usedItem) return [];
 
-    // Build column positions by matching two-line headers by X proximity
+    /**
+     * TIME OFF TABLE COLUMN ALIGNMENT
+     * ================================
+     * 
+     * The Time Off table has a unique two-line header structure:
+     * 
+     * Top line (y=368.93):    "Available"    "Plan Year"
+     * Bottom line (y=360.07): "Time Off"  "to Use"  "Used"
+     * 
+     * Key Insight: Data values align with the BOTTOM line of the header, not the top.
+     * 
+     * Example alignment:
+     * - "8.00" at x=378.58 aligns with "to Use" at x=371.45 → "Available to Use" column
+     * - "0.00" at x=417.53 aligns with "Used" at x=414.58 → "Plan Year Used" column
+     * 
+     * Using the top-line X positions ("Available"=360.07, "Plan Year"=395.06) would
+     * create incorrect boundaries, causing "8.00" to fall into "Plan Year Used" instead
+     * of "Available to Use" (boundary would be at 377.565, but data is at 378.58).
+     * 
+     * Solution: Use the bottom-line X positions for column boundaries, which better
+     * represent where the actual data appears in the table.
+     */
     const labelToX = new Map<string, number>();
 
     // Column 1: "Time Off" (single line at bottom Y)
     labelToX.set('Time Off', timeOffItem.x);
 
-    // Column 2: "Available to Use" - match "Available" (top) with "to Use" (bottom) by X proximity
-    // Use the X position of "Available" (or average if needed)
-    labelToX.set('Available to Use', availableItem.x);
+    // Column 2: "Available to Use" - use the X of the bottom line ("to Use")
+    // Data in this column aligns with the bottom header text, not the top
+    labelToX.set('Available to Use', toUseItem.x);
 
-    // Column 3: "Plan Year Used" - match "Plan Year" (top) with "Used" (bottom) by X proximity
-    // Use the X position of "Plan Year" (or average if needed)
-    labelToX.set('Plan Year Used', planYearItem.x);
+    // Column 3: "Plan Year Used" - use the X of the bottom line ("Used")
+    // Data in this column aligns with the bottom header text, not the top
+    labelToX.set('Plan Year Used', usedItem.x);
 
     const colOrder = colLabels;
     const colX = colOrder.map(l => labelToX.get(l)!);    // Step 3: Determine table boundaries
@@ -242,21 +272,33 @@ export function extractTimeOffTable(items: any[], rules: any[]): Array<{ [key: s
     };
     const bodyRows = groupByY(bodyItems, 3);
 
+    // Calculate column boundaries (midpoints between column X positions)
+    // Items left of the midpoint belong to the left column, right of midpoint belong to right column
+    const colBoundaries: number[] = [];
+    for (let i = 0; i < colX.length - 1; i++) {
+        colBoundaries.push((colX[i] + colX[i + 1]) / 2);
+    }
+
     // Stop at first row with too few columns or excessive whitespace (likely end of table)
     const parsedRows: Array<{ [key: string]: string }> = [];
     for (const row of bodyRows) {
         // Ignore rows with no text or only one column
         if (row.items.length < 2) break;
 
-        // Map items to columns by closest X
+        // Map items to columns using boundaries instead of closest distance
         const cells = new Array(colOrder.length).fill('');
         for (const it of row.items) {
             const t = it.str.trim();
             if (!t) continue; // skip empty/invisible fragments to avoid trailing spaces
-            let bestIdx = 0, bestDist = Infinity;
-            for (let ci = 0; ci < colOrder.length; ci++) {
-                const d = Math.abs(it.x - colX[ci]);
-                if (d < bestDist) { bestDist = d; bestIdx = ci; }
+
+            // Determine column by checking which boundary range the item falls into
+            let bestIdx = 0;
+            for (let i = 0; i < colBoundaries.length; i++) {
+                if (it.x >= colBoundaries[i]) {
+                    bestIdx = i + 1;
+                } else {
+                    break;
+                }
             }
             cells[bestIdx] = cells[bestIdx] ? `${cells[bestIdx]} ${t}` : t;
         }
@@ -809,90 +851,91 @@ function formatPagesWithTables(pages: Array<{ items: Array<{ x: number; y: numbe
                     }
                     candidateEndRules.sort((a, b) => b.y - a.y);  // Sort descending (topmost first)
 
-                    // Body is BETWEEN header underline (bestY) and summary separator (bodyEndRule.y)
-                    // PDF coords are bottom-up, so body items have: bodyEndRule.y <= item.y < bestY
+                    /**
+                     * TABLE BOUNDARY DETECTION (Lower Bound)
+                     * =====================================
+                     * 
+                     * Strategy: Detect the point where a gap of at least one row-height exists between tables.
+                     * This is the PRIMARY method for determining table boundaries and supersedes older approaches
+                     * that relied on finding specific footer rules or summary rows.
+                     * 
+                     * Key Principles:
+                     * 1. The lower boundary is determined by detecting a vertical gap >= 1.2x the median row height
+                     * 2. Summary rows are often present but NOT required
+                     * 3. Footer horizontal rules are often present but NOT required
+                     * 4. This approach naturally separates vertically-stacked tables (e.g., Direct Deposits above Time Off)
+                     * 
+                     * Algorithm:
+                     * - Calculate median row height within the table's X range
+                     * - Scan downward from the header, grouping text items into rows
+                     * - Find the first gap between consecutive rows that exceeds 1.2x median row height
+                     * - Set the lower boundary to just below the last row before the gap
+                     * 
+                     * Fallback: If no significant gap is found:
+                     * - Use the next table header position if one is detected below
+                     * - Otherwise, include all visible rows within reasonable range
+                     * 
+                     * PDF Coordinate System: Bottom-up (higher Y = higher on page)
+                     * Body items satisfy: bodyBottomY < item.y < bodyTopY
+                     */
                     const bodyTopY = bestY - 2; // just below header underline
                     let bodyBottomY = 0;
 
-                    // STEP 1: Look for a bold summary row matching the table name first (highest priority)
-                    // This handles cases where there's no horizontal rule between the last data row and summary
-                    // Search in a wide range below the header (up to 120px) to catch summary rows even if
-                    // there are intermediate horizontal rules between data rows
-                    const potentialSummaryRows = groupByY(
-                        items.filter(it =>
-                            it.x >= tableX1 - 2 && it.x <= tableX2 + 2 &&
-                            it.y < bestY - 5 && it.y > bestY - 120 &&
-                            it.fontName === boldFont
-                        ), 4
-                    ).filter(r => r.items.some(it => it.str.toLowerCase().includes(firstColName.toLowerCase())));
+                    // Calculate typical row height from items in this table's X range
+                    // Group items by Y and calculate the median gap between consecutive rows
+                    const tableItems = items.filter(it =>
+                        it.x >= tableX1 - 2 && it.x <= tableX2 + 2 &&
+                        it.y < bestY - 5 && it.y > bestY - 150
+                    );
+                    const rowYs = Array.from(new Set(groupByY(tableItems, 4).map(r => r.y))).sort((a, b) => b - a);
+                    const rowGaps = rowYs.slice(0, -1).map((y, i) => y - rowYs[i + 1]);
+                    rowGaps.sort((a, b) => a - b);
+                    const medianRowGap = rowGaps.length > 0 ? rowGaps[Math.floor(rowGaps.length / 2)] : 10;
+                    const minGapForTableBoundary = medianRowGap * 1.2; // 20% larger than typical row gap
+                    if (verbose) {
+                        console.log(`DEBUG: Calculated row gaps for ${firstColName}: median=${medianRowGap.toFixed(2)}px, boundary threshold=${minGapForTableBoundary.toFixed(2)}px`);
+                    }
 
-                    if (potentialSummaryRows.length > 0) {
-                        // Found a bold summary row - use it as the body boundary (highest priority)
-                        bodyBottomY = potentialSummaryRows[0].y;
+                    // STEP 1: Find the lower boundary by detecting a gap of at least one row-height
+                    // This is the primary method and works regardless of summary rows or footer rules
+                    // Find all items in table X range below header, sorted by Y descending
+                    const allItemsBelow = items.filter(it =>
+                        it.x >= tableX1 - 2 && it.x <= tableX2 + 2 &&
+                        it.y < bestY - 5
+                    ).sort((a, b) => b.y - a.y);
+
+                    // Group into rows and find the first gap >= minGapForTableBoundary
+                    const allRowsBelow = groupByY(allItemsBelow, 4);
+                    let boundaryRowIndex = -1;
+                    for (let i = 0; i < allRowsBelow.length - 1; i++) {
+                        const gap = allRowsBelow[i].y - allRowsBelow[i + 1].y;
+                        if (gap >= minGapForTableBoundary) {
+                            boundaryRowIndex = i;
+                            if (verbose) {
+                                console.log(`DEBUG: Found table boundary gap of ${gap.toFixed(2)}px between y=${allRowsBelow[i].y.toFixed(2)} and y=${allRowsBelow[i + 1].y.toFixed(2)}`);
+                            }
+                            break;
+                        }
+                    }
+
+                    if (boundaryRowIndex >= 0) {
+                        // Set boundary to just below the last row before the gap
+                        bodyBottomY = allRowsBelow[boundaryRowIndex].y - 5;
                         if (verbose) {
-                            console.log(`DEBUG: Found bold summary row at y=${bodyBottomY.toFixed(2)} for table ${firstColName}`);
+                            console.log(`DEBUG: Table ${firstColName} lower boundary set to y=${bodyBottomY.toFixed(2)} (row-height-based gap detection)`);
                         }
                     } else {
-                        // STEP 2: No summary row found, so look for horizontal rules as separators
-                        // Prefer rules with bold text matching the table name below (summary row)
-                        let bodyEndRule: Rule | undefined;
-                        if (verbose) {
-                            console.log(`DEBUG: Checking ${candidateEndRules.length} candidate end rules for table ${firstColName}`);
-                        }
-                        for (const rule of candidateEndRules) {
-                            const itemsNearBelow = items.filter(it =>
-                                it.y < rule.y - 5 && it.y > rule.y - 15 &&
-                                it.x >= tableX1 - 2 && it.x <= tableX2 + 2
-                            );
-                            // Check if bold text below contains the table's first column name (e.g., "Gross Earnings" contains "Earnings")
-                            const hasMatchingBoldBelow = itemsNearBelow.some(it =>
-                                it.fontName === boldFont &&
-                                it.str.toLowerCase().includes(firstColName.toLowerCase())
-                            );
-                            const hasBoldNearBelow = itemsNearBelow.some(it => it.fontName === boldFont);
+                        // No significant gap found - use next table header or conservative default
+                        if (nextTableHeader) {
+                            bodyBottomY = nextTableHeader.y + 5;
                             if (verbose) {
-                                console.log(`  Rule at y=${rule.y.toFixed(2)}: ${itemsNearBelow.length} items 5-15px below, hasBoldBelow=${hasBoldNearBelow}, matchesTableName=${hasMatchingBoldBelow}`);
+                                console.log(`DEBUG: No row-height gap found for table ${firstColName}, using next table header at y=${nextTableHeader.y.toFixed(2)} (boundary=${bodyBottomY.toFixed(2)})`);
                             }
-                            if (hasMatchingBoldBelow) {
-                                bodyEndRule = rule;
-                                break;  // Use first (topmost) rule with matching bold text below
-                            }
-                        }
-                        // If no rule with bold text, use the bottommost (last in sorted list) full-width rule
-                        if (!bodyEndRule && candidateEndRules.length > 0) {
-                            bodyEndRule = candidateEndRules[candidateEndRules.length - 1];
-                            if (verbose) {
-                                console.log(`  No bold summary found, using bottommost full-width rule at y=${bodyEndRule.y.toFixed(2)}`);
-                            }
-                        }
-                        if (bodyEndRule && verbose) {
-                            console.log(`DEBUG: Body end rule at y=${bodyEndRule.y.toFixed(2)}`);
-                        }
-
-                        if (bodyEndRule) {
-                            // No summary row found above the end rule - check if there are bold items at the separator Y
-                            const itemsAtSeparator = items.filter(it =>
-                                Math.abs(it.y - bodyEndRule.y) <= 2 &&
-                                it.x >= tableX1 - 2 && it.x <= tableX2 + 2
-                            );
-                            const hasBoldAtSeparator = itemsAtSeparator.some(it => it.fontName === boldFont);
-                            // If bold items at separator, exclude them (summary row); otherwise include them (data row)
-                            bodyBottomY = hasBoldAtSeparator ? bodyEndRule.y : bodyEndRule.y - 1;
                         } else {
-                            // No end rule and no summary row found
-                            // Use the next table header if we found one, otherwise use conservative default
-                            if (nextTableHeader) {
-                                // Set boundary to just above the next table header
-                                bodyBottomY = nextTableHeader.y + 5;
-                                if (verbose) {
-                                    console.log(`DEBUG: No end rule or summary row found for table ${firstColName}, using next table header at y=${nextTableHeader.y.toFixed(2)} (boundary=${bodyBottomY.toFixed(2)})`);
-                                }
-                            } else {
-                                // No next table found either - use a conservative default (20px below header)
-                                bodyBottomY = bestY - 20;
-                                if (verbose) {
-                                    console.log(`DEBUG: No end rule, summary row, or next table found for table ${firstColName}, using conservative boundary 20px below header (y=${bodyBottomY.toFixed(2)})`);
-                                }
+                            // No next table found either - use all rows we can see
+                            bodyBottomY = allRowsBelow.length > 0 ? allRowsBelow[allRowsBelow.length - 1].y - 5 : bestY - 20;
+                            if (verbose) {
+                                console.log(`DEBUG: No gap or next table found for table ${firstColName}, using last visible row (boundary=${bodyBottomY.toFixed(2)})`);
                             }
                         }
                     }
@@ -911,7 +954,11 @@ function formatPagesWithTables(pages: Array<{ items: Array<{ x: number; y: numbe
         if (verbose) {
             console.log(`DEBUG: Column X positions:`, colOrder.map((c, i) => `${c}=${colX[i].toFixed(2)}`).join(', '));
         }
-        const inTable = (it: Item) => it.x >= h.tableX1 - 2 && it.x <= h.tableX2 + 2 && it.y > h.bodyBottomY && it.y < h.bodyTopY;
+        // Filter items that fall within the table boundaries
+        // The row-height-based boundary detection already ensures we don't include items from other tables
+        const inTable = (it: Item) => {
+            return it.x >= h.tableX1 - 2 && it.x <= h.tableX2 + 2 && it.y > h.bodyBottomY && it.y < h.bodyTopY;
+        };
         const allTableItems = items.filter(it => it.x >= h.tableX1 - 2 && it.x <= h.tableX2 + 2);
         if (verbose) {
             console.log(`DEBUG: All ${allTableItems.length} items within table X bounds (showing Y 250-450):`);
@@ -922,18 +969,40 @@ function formatPagesWithTables(pages: Array<{ items: Array<{ x: number; y: numbe
             console.log(`DEBUG: ${bodyRows.length} body rows in Y range ${h.bodyBottomY.toFixed(2)} < y < ${h.bodyTopY.toFixed(2)}:`);
             bodyRows.forEach((r, i) => console.log(`  Body row ${i}: y=${r.y.toFixed(2)}, items: ${r.items.map(it => `"${it.str}"`).join(', ')}`));
         }
-        const belowEnd = (it: Item) => it.x >= h.tableX1 - 2 && it.x <= h.tableX2 + 2 && it.y <= (h.bodyBottomY + 2);
-        // Find summary row: look for bold text matching first column name at/below the body end separator
-        // Prefer longer matches (e.g., "Gross Earnings" over "Earnings", "Total Direct Deposits" over "Direct Deposits")
-        const candidateSummaryRows = groupByY(items.filter(belowEnd), 4).filter(r =>
-            r.items.some(it => it.str.toLowerCase().includes(firstColName.toLowerCase()) && it.fontName === h.boldFont)
+        // Find summary row: look for bold rows WITHIN the table body (not below it)
+        // Summary rows are the last row of the table, still within the body boundaries
+        // We look for rows with bold text, preferring rows that contain the table name
+        const candidateSummaryRows = groupByY(items.filter(inTable), 4).filter(r =>
+            r.items.some(it => it.fontName === h.boldFont)
         );
+        if (verbose) {
+            console.log(`DEBUG: Found ${candidateSummaryRows.length} candidate summary rows for ${firstColName}:`);
+            candidateSummaryRows.forEach((r, i) => console.log(`  Candidate ${i}: y=${r.y.toFixed(2)}, items: ${r.items.map(it => `"${it.str}" (${it.fontName})`).join(', ')}`));
+        }
         const summaryRow = candidateSummaryRows.sort((a, b) => {
-            // Get the text length of the matching item
-            const aText = a.items.find(it => it.str.toLowerCase().includes(firstColName.toLowerCase()) && it.fontName === h.boldFont)?.str || '';
-            const bText = b.items.find(it => it.str.toLowerCase().includes(firstColName.toLowerCase()) && it.fontName === h.boldFont)?.str || '';
-            return bText.length - aText.length;  // Prefer longer text (more specific)
+            // Prefer rows that contain the table name (highest priority)
+            const aHasName = a.items.some(it => it.str.toLowerCase().includes(firstColName.toLowerCase()) && it.fontName === h.boldFont);
+            const bHasName = b.items.some(it => it.str.toLowerCase().includes(firstColName.toLowerCase()) && it.fontName === h.boldFont);
+            if (aHasName !== bHasName) return bHasName ? 1 : -1;
+
+            // Exclude rows that look like table headers (have underline rules below them)
+            // Summary rows typically don't have underlines below them
+            const aHasUnderlineBelow = rules.some(rule => Math.abs(rule.y - a.y) < 3 && rule.y < a.y);
+            const bHasUnderlineBelow = rules.some(rule => Math.abs(rule.y - b.y) < 3 && rule.y < b.y);
+            if (aHasUnderlineBelow !== bHasUnderlineBelow) return aHasUnderlineBelow ? 1 : -1;
+
+            // Prefer rows closer to the body end (higher Y value in PDF coords = lower on screen)
+            // This helps select the summary immediately below the last data row
+            if (Math.abs(a.y - b.y) > 5) return b.y - a.y;
+
+            // If both have or don't have the name, prefer rows with more bold items (more likely to be summary)
+            const aBoldCount = a.items.filter(it => it.fontName === h.boldFont).length;
+            const bBoldCount = b.items.filter(it => it.fontName === h.boldFont).length;
+            return bBoldCount - aBoldCount;
         })[0] || null;
+        if (verbose && summaryRow) {
+            console.log(`DEBUG: Selected summary row at y=${summaryRow.y.toFixed(2)} for ${firstColName}`);
+        }
         const mapRow = (r: Row): string[] => {
             const cells = new Array(colOrder.length).fill('');
             for (const it of r.items) {
@@ -961,10 +1030,22 @@ function formatPagesWithTables(pages: Array<{ items: Array<{ x: number; y: numbe
         const footerSeparator = '-'.repeat(headerLine.length);
         out.push(headerLine);
         out.push(headerSeparator);
-        for (const r of bodyRows) out.push(mapRow(r).join(joiner));
+
+        // Filter out the summary row from body rows to avoid duplication
+        // The summary row will be added separately after the footer separator
+        const dataRows = summaryRow
+            ? bodyRows.filter((r: Row) => r.y !== summaryRow.y)
+            : bodyRows;
+
+        for (const r of dataRows) out.push(mapRow(r).join(joiner));
         out.push(footerSeparator);
         if (summaryRow) {
             const cells = mapRow(summaryRow);
+            // If the first cell (label column) is empty, add a synthetic "Total" label
+            // This handles cases where summary rows only have numeric values without labels
+            if (!cells[0] || !cells[0].trim()) {
+                cells[0] = `Total ${summaryLabel}`;
+            }
             // Keep the actual summary row text (e.g., "Gross Earnings", "Total Direct Deposits")
             // instead of overriding with just the table name
             out.push(cells.join(joiner));

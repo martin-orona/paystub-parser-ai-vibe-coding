@@ -382,6 +382,118 @@ This ensures that:
 
 **Implementation**: Added in `findTableOnPage()` function, lines 750-765 and 880-897 in `src/parser.ts`.
 
+### Recent Improvements (2025-11)
+
+#### Row-Height-Based Table Boundary Detection
+
+**Problem**: Tables sometimes lack clear footer rules, or multiple tables are positioned close together. The previous approach relied primarily on horizontal rules, which could lead to incorrect boundaries when:
+- Empty tables had no footer rule (e.g., "No Deductions")
+- Tables were vertically stacked with minimal spacing
+- Footer rules were ambiguous or belonged to adjacent tables
+
+**Solution**: Implemented adaptive row-height-based gap detection (lines 833-920 in `src/parser.ts`):
+
+1. **Calculate median row gap**: Analyze spacing between all rows within the table's X range
+2. **Set threshold**: Use 1.2× the median gap as the minimum spacing for a table boundary
+3. **Find boundary**: Scan for the first gap meeting or exceeding the threshold
+4. **Fallback logic**: If no significant gap found, use next table header or conservative default
+
+This approach is more robust than rule-based detection because it adapts to the document's natural spacing patterns.
+
+```typescript
+// Calculate median row gap
+const medianRowGap = rowGaps[Math.floor(rowGaps.length / 2)];
+const minGapForTableBoundary = medianRowGap * 1.2;
+
+// Find first gap >= threshold
+for (let i = 0; i < allRowsBelow.length - 1; i++) {
+    const gap = allRowsBelow[i].y - allRowsBelow[i + 1].y;
+    if (gap >= minGapForTableBoundary) {
+        boundaryRowIndex = i;
+        break;
+    }
+}
+```
+
+**Benefits**:
+- Correctly handles tables without footer rules
+- Prevents content mixing between vertically stacked tables
+- Adapts to different document layouts and spacing conventions
+
+#### Summary Row Search Constraint
+
+**Problem**: Summary rows were sometimes incorrectly selected from the next table's header when searching below the table boundary. For example, the "Deductions" header from the table below could be selected as the summary row for the "Earnings" table above it.
+
+**Solution**: Constrained summary row search to within the table body boundaries (lines 967-1000 in `src/parser.ts`):
+
+```typescript
+// Search within table body only, not below boundary
+const withinBody = (it: Item) => 
+    it.x >= h.tableX1 - 2 && it.x <= h.tableX2 + 2 && 
+    it.y > h.bodyBottomY && it.y < h.bodyTopY;
+const candidateSummaryRows = groupByY(items.filter(withinBody), 4)
+    .filter(r => r.items.some(it => it.fontName === h.boldFont));
+```
+
+**Key change**: Changed from searching below boundary (`y <= bodyBottomY + 2`) to searching within body (`bodyBottomY < y < bodyTopY`).
+
+**Benefits**:
+- Prevents selecting headers from subsequent tables as summary rows
+- Ensures summary rows belong to their correct parent table
+- More accurate table extraction with vertically stacked layouts
+
+#### Summary Row Deduplication
+
+**Problem**: Summary rows were appearing twice in output—once as a body row and again after the footer separator. This occurred because the summary row was included in the body rows collection but also explicitly added after the footer.
+
+**Solution**: Filter summary row from body rows before formatting (lines 1037-1039 in `src/parser.ts`):
+
+```typescript
+// Filter out the summary row from body rows to avoid duplication
+const dataRows = summaryRow
+    ? bodyRows.filter((r: Row) => r.y !== summaryRow.y)
+    : bodyRows;
+```
+
+**Benefits**:
+- Summary rows appear exactly once after the footer separator
+- Clean, consistent table output format
+- No duplicate data in extracted results
+
+#### Time Off Column Alignment Fix
+
+**Problem**: The Time Off table has a two-line header structure:
+```
+Available to Use | Plan Year Used
+     to Use      |      Used
+```
+
+Column boundaries were calculated using the top-line header positions ("Available" at x=360.07, "Plan Year" at x=395.06), resulting in the boundary midpoint at x=377.565. This caused the "Floating" row value "8.00" at x=378.58 to fall into the wrong column ("Plan Year Used" instead of "Available to Use").
+
+**Solution**: Changed to use bottom-line header X positions for column alignment (lines 190-205 in `src/parser.ts`):
+
+```typescript
+// Use bottom-line header positions for accurate column boundaries
+// "to Use" at x=371.45, "Used" at x=414.58
+// Boundary midpoint: (371.45 + 414.58) / 2 = 393.015
+```
+
+**Benefits**:
+- "8.00" at x=378.58 now correctly falls left of boundary (393.015)
+- Values align with their proper columns
+- Handles multi-line headers accurately
+
+#### Impact
+
+These improvements collectively resolve:
+- Missing summary rows for Earnings, Deductions, and Taxes tables
+- Incorrect column alignment in Time Off table
+- Table boundary detection errors causing content mixing
+- Summary row duplication in output
+- Summary rows selected from wrong tables
+
+All fixes verified across 5 test files (20230701, 20250815, 20250801, 20250703, 20240112) with no regressions.
+
 
 ## Metadata section (no underline rules)
 
