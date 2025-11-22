@@ -334,12 +334,15 @@ Tables have different structures for their last body row and summary row:
    - These items use bold font (matching header font)
    - Should be excluded from body rows and displayed after the footer separator
 
-**Algorithm**: When setting the body bottom boundary:
-1. **First, look for bold summary rows ABOVE the end rule**: Search for rows between the header and end rule that are bold AND contain the table's first column name (e.g., "Total Earnings"). If found, use that row's Y position as the body boundary.
-2. **If no summary row found, check items AT the footer rule Y**: 
+**Algorithm**: When setting the body bottom boundary (prioritized in this order):
+1. **First, search for bold summary rows with wide range** (HIGHEST PRIORITY): Search for rows between the header and up to 120px below it that are bold AND contain the table's first column name (e.g., "Gross Earnings", "Total Direct Deposits"). This search happens BEFORE evaluating horizontal rules to prevent intermediate rules from blocking the summary detection. If found, use that row's Y position as the body boundary.
+2. **If no summary row found, identify footer/separator rules**: Look for full-width horizontal rules below the header that may separate body from summary
+   - Prefer rules with bold text matching the table name below them
+   - Use the bottommost full-width rule if no bold text match found
+3. **With footer rule found, check items AT the footer rule Y**: 
    - If bold items present: `bodyBottomY = footerY` (excludes items at footer Y)
    - If no bold items: `bodyBottomY = footerY - 1` (includes items at footer Y)
-3. **If no end rule found**: Body extends to where summary row is found, or uses heuristic boundary
+4. **If no end rule found**: Use next table header boundary (if vertically stacked), or conservative default (headerY - 20)
 
 This approach handles tables where the summary row appears without a horizontal rule separator, preventing data rows from bleeding into the summary section.
 
@@ -365,6 +368,9 @@ Without protection, the parser would find the rule at y=391.10 and include every
 **Solution**: Before searching for footer rules, detect if another table header exists below the current table:
 
 1. **Search for next table header**: Look for bold text items below the current header that match known table keywords ('Earnings', 'Deductions', 'Taxes', 'Direct Deposits', 'Time Off')
+   - **Critical**: Only match tables that are **vertically stacked** (same X range), not side-by-side tables
+   - Check if `headerItemX` is within ±50px of `currentTableX1` to ensure vertical alignment
+   - This prevents side-by-side tables (e.g., Deductions at same Y as Earnings) from being used as boundaries
 2. **Limit footer rule search**: Only consider footer rules ABOVE the next table header (filter: `r.y > nextTableHeaderY`)
 3. **Use next header as boundary**: If no footer rule is found AND a next table header exists, set `bodyBottomY = nextTableHeaderY + 5` to establish a boundary just above the next table
 4. **Conservative fallback**: If no footer rule AND no next header found, use `bodyBottomY = headerY - 20` as a conservative default
