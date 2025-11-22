@@ -283,7 +283,7 @@ import { dirname, join } from 'path';
  * @param filePath - Absolute path to the PDF file
  * @returns Extracted text content from the PDF
  */
-export async function loadPdfContent(filePath: string, opts?: { horizontalLines?: boolean; rawText?: boolean; verbose?: boolean }): Promise<string> {
+export async function loadPdfContent(filePath: string, opts?: { horizontalLines?: boolean; rawText?: boolean; verbose?: boolean; padColumns?: boolean; tableContentBoundaryTolerance?: number }): Promise<string> {
     try {
         const dataBuffer = await readFile(filePath);
 
@@ -317,7 +317,7 @@ export async function loadPdfContent(filePath: string, opts?: { horizontalLines?
         } else if (opts?.horizontalLines) {
             text = await extractTextWithHorizontalLineMarkers(dataBuffer, pdfParse);
         } else {
-            text = await extractTextWithoutHorizontalLines(dataBuffer, pdfParse, opts?.verbose);
+            text = await extractTextWithoutHorizontalLines(dataBuffer, pdfParse, opts?.verbose, opts?.tableContentBoundaryTolerance, opts?.padColumns);
         }
 
         if (opts?.verbose) {
@@ -331,7 +331,7 @@ export async function loadPdfContent(filePath: string, opts?: { horizontalLines?
     }
 }
 // Fresh focused Earnings-only extractor (top-level)
-async function extractTextWithoutHorizontalLines(dataBuffer: Buffer, pdfParse: any, verbose?: boolean): Promise<string> {
+async function extractTextWithoutHorizontalLines(dataBuffer: Buffer, pdfParse: any, verbose?: boolean, tableContentBoundaryTolerance: number = 5, padColumns: boolean = false): Promise<string> {
     return suppressPdfJsWarnings(async () => {
         const ParserCtor = (pdfParse && (pdfParse.PDFParse || pdfParse.default)) || pdfParse;
         const standardFontDataUrl = resolveStandardFontDataUrl();
@@ -379,7 +379,8 @@ async function extractTextWithoutHorizontalLines(dataBuffer: Buffer, pdfParse: a
         await parser.destroy?.();
 
         // Delegate to shared table formatting function
-        return formatPagesWithTables(pages, verbose);
+        const output = formatPagesWithTables(pages, verbose, tableContentBoundaryTolerance);
+        return padColumns ? padTableColumns(output) : output;
     });
 }
 

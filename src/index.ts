@@ -1091,7 +1091,9 @@ export async function main(args?: string[]): Promise<void> {
                     let text = await loadPdfContent(filePath, {
                         horizontalLines: options.pdfContentIncludeHorizontalLines,
                         rawText: options.pdfContentRawText,
-                        verbose: options.verbose
+                        verbose: options.verbose,
+                        padColumns: options.outputUnprocessedTableTextPadded,
+                        tableContentBoundaryTolerance: options.parsingTableContentBoundaryTolerance
                     });
 
                     // Normalize line breaks to \n for easier regex matching
