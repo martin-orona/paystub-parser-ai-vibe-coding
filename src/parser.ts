@@ -750,14 +750,20 @@ function formatPagesWithTables(pages: Array<{ items: Array<{ x: number; y: numbe
                     // Find body end rule (footer/summary separator)
                     // Strategy: Merge adjacent rules at same Y, then find full-width rules (spanning >75% of table width)
                     // But first, check if there's another table header below us (which would be the natural boundary)
+                    // IMPORTANT: Only match items that have underline rules below them (actual headers, not summary rows)
+                    // AND that are in the same X range as the current table (vertically stacked, not side-by-side)
                     const nextTableHeader = items.find(it =>
                         it.y < bestY - 10 && // Below current table header
-                        it.x >= 50 && it.x <= 600 && // Reasonable X range for headers
                         it.fontName === boldFont &&
                         ['Earnings', 'Deductions', 'Taxes', 'Direct Deposits', 'Time Off'].some(keyword =>
                             it.str.toLowerCase().includes(keyword.toLowerCase())
                         ) &&
-                        it.str.toLowerCase() !== firstColName.toLowerCase() // Not our own table name
+                        it.str.toLowerCase() !== firstColName.toLowerCase() && // Not our own table name
+                        // Only match if there are underline rules below this item (indicates a header, not a summary row)
+                        rules.some(r => r.y <= it.y && r.y >= it.y - 15) &&
+                        // Only match if the next table is in the same X range (vertically stacked, not side-by-side)
+                        // Check if there's significant X overlap between current table and next table
+                        it.x >= tableX1 - 50 && it.x <= tableX1 + 50
                     );
                     const maxSearchY = nextTableHeader ? nextTableHeader.y : 0; // Don't look for rules below the next table
 
@@ -803,86 +809,90 @@ function formatPagesWithTables(pages: Array<{ items: Array<{ x: number; y: numbe
                     }
                     candidateEndRules.sort((a, b) => b.y - a.y);  // Sort descending (topmost first)
 
-                    // Prefer rules with bold text matching the table name below (summary row)
-                    let bodyEndRule: Rule | undefined;
-                    if (verbose) {
-                        console.log(`DEBUG: Checking ${candidateEndRules.length} candidate end rules for table ${firstColName}`);
-                    }
-                    for (const rule of candidateEndRules) {
-                        const itemsNearBelow = items.filter(it =>
-                            it.y < rule.y - 5 && it.y > rule.y - 15 &&
-                            it.x >= tableX1 - 2 && it.x <= tableX2 + 2
-                        );
-                        // Check if bold text below contains the table's first column name (e.g., "Gross Earnings" contains "Earnings")
-                        const hasMatchingBoldBelow = itemsNearBelow.some(it =>
-                            it.fontName === boldFont &&
-                            it.str.toLowerCase().includes(firstColName.toLowerCase())
-                        );
-                        const hasBoldNearBelow = itemsNearBelow.some(it => it.fontName === boldFont);
-                        if (verbose) {
-                            console.log(`  Rule at y=${rule.y.toFixed(2)}: ${itemsNearBelow.length} items 5-15px below, hasBoldBelow=${hasBoldNearBelow}, matchesTableName=${hasMatchingBoldBelow}`);
-                        }
-                        if (hasMatchingBoldBelow) {
-                            bodyEndRule = rule;
-                            break;  // Use first (topmost) rule with matching bold text below
-                        }
-                    }
-                    // If no rule with bold text, use the bottommost (last in sorted list) full-width rule
-                    if (!bodyEndRule && candidateEndRules.length > 0) {
-                        bodyEndRule = candidateEndRules[candidateEndRules.length - 1];
-                        if (verbose) {
-                            console.log(`  No bold summary found, using bottommost full-width rule at y=${bodyEndRule.y.toFixed(2)}`);
-                        }
-                    }
-                    if (bodyEndRule && verbose) {
-                        console.log(`DEBUG: Body end rule at y=${bodyEndRule.y.toFixed(2)}`);
-                    }
                     // Body is BETWEEN header underline (bestY) and summary separator (bodyEndRule.y)
                     // PDF coords are bottom-up, so body items have: bodyEndRule.y <= item.y < bestY
-                    // Special case: If items at bodyEndRule.y are bold (summary row), exclude them from body
-                    // Otherwise, include them (last data row is often at the separator line)
                     const bodyTopY = bestY - 2; // just below header underline
                     let bodyBottomY = 0;
 
-                    // Look for a bold summary row matching the table name ABOVE any detected end rule
+                    // STEP 1: Look for a bold summary row matching the table name first (highest priority)
                     // This handles cases where there's no horizontal rule between the last data row and summary
+                    // Search in a wide range below the header (up to 120px) to catch summary rows even if
+                    // there are intermediate horizontal rules between data rows
                     const potentialSummaryRows = groupByY(
                         items.filter(it =>
                             it.x >= tableX1 - 2 && it.x <= tableX2 + 2 &&
-                            it.y < bestY - 5 && it.y > (bodyEndRule ? bodyEndRule.y : bestY - 80) &&
+                            it.y < bestY - 5 && it.y > bestY - 120 &&
                             it.fontName === boldFont
                         ), 4
                     ).filter(r => r.items.some(it => it.str.toLowerCase().includes(firstColName.toLowerCase())));
 
                     if (potentialSummaryRows.length > 0) {
-                        // Found a bold summary row - use it as the body boundary
+                        // Found a bold summary row - use it as the body boundary (highest priority)
                         bodyBottomY = potentialSummaryRows[0].y;
                         if (verbose) {
                             console.log(`DEBUG: Found bold summary row at y=${bodyBottomY.toFixed(2)} for table ${firstColName}`);
                         }
-                    } else if (bodyEndRule) {
-                        // No summary row found above the end rule - check if there are bold items at the separator Y
-                        const itemsAtSeparator = items.filter(it =>
-                            Math.abs(it.y - bodyEndRule.y) <= 2 &&
-                            it.x >= tableX1 - 2 && it.x <= tableX2 + 2
-                        );
-                        const hasBoldAtSeparator = itemsAtSeparator.some(it => it.fontName === boldFont);
-                        // If bold items at separator, exclude them (summary row); otherwise include them (data row)
-                        bodyBottomY = hasBoldAtSeparator ? bodyEndRule.y : bodyEndRule.y - 1;
                     } else {
-                        // No end rule and no summary row found
-                        // Use the next table header if we found one, otherwise use conservative default
-                        if (nextTableHeader) {
-                            // Set boundary to just above the next table header
-                            bodyBottomY = nextTableHeader.y + 5;
+                        // STEP 2: No summary row found, so look for horizontal rules as separators
+                        // Prefer rules with bold text matching the table name below (summary row)
+                        let bodyEndRule: Rule | undefined;
+                        if (verbose) {
+                            console.log(`DEBUG: Checking ${candidateEndRules.length} candidate end rules for table ${firstColName}`);
+                        }
+                        for (const rule of candidateEndRules) {
+                            const itemsNearBelow = items.filter(it =>
+                                it.y < rule.y - 5 && it.y > rule.y - 15 &&
+                                it.x >= tableX1 - 2 && it.x <= tableX2 + 2
+                            );
+                            // Check if bold text below contains the table's first column name (e.g., "Gross Earnings" contains "Earnings")
+                            const hasMatchingBoldBelow = itemsNearBelow.some(it =>
+                                it.fontName === boldFont &&
+                                it.str.toLowerCase().includes(firstColName.toLowerCase())
+                            );
+                            const hasBoldNearBelow = itemsNearBelow.some(it => it.fontName === boldFont);
                             if (verbose) {
-                                console.log(`DEBUG: No end rule or summary row found for table ${firstColName}, using next table header at y=${nextTableHeader.y.toFixed(2)} (boundary=${bodyBottomY.toFixed(2)})`);
+                                console.log(`  Rule at y=${rule.y.toFixed(2)}: ${itemsNearBelow.length} items 5-15px below, hasBoldBelow=${hasBoldNearBelow}, matchesTableName=${hasMatchingBoldBelow}`);
                             }
-                        } else {
-                            // No next table found either - use a conservative default (20px below header)
-                            bodyBottomY = bestY - 20;
+                            if (hasMatchingBoldBelow) {
+                                bodyEndRule = rule;
+                                break;  // Use first (topmost) rule with matching bold text below
+                            }
+                        }
+                        // If no rule with bold text, use the bottommost (last in sorted list) full-width rule
+                        if (!bodyEndRule && candidateEndRules.length > 0) {
+                            bodyEndRule = candidateEndRules[candidateEndRules.length - 1];
                             if (verbose) {
-                                console.log(`DEBUG: No end rule, summary row, or next table found for table ${firstColName}, using conservative boundary 20px below header (y=${bodyBottomY.toFixed(2)})`);
+                                console.log(`  No bold summary found, using bottommost full-width rule at y=${bodyEndRule.y.toFixed(2)}`);
+                            }
+                        }
+                        if (bodyEndRule && verbose) {
+                            console.log(`DEBUG: Body end rule at y=${bodyEndRule.y.toFixed(2)}`);
+                        }
+
+                        if (bodyEndRule) {
+                            // No summary row found above the end rule - check if there are bold items at the separator Y
+                            const itemsAtSeparator = items.filter(it =>
+                                Math.abs(it.y - bodyEndRule.y) <= 2 &&
+                                it.x >= tableX1 - 2 && it.x <= tableX2 + 2
+                            );
+                            const hasBoldAtSeparator = itemsAtSeparator.some(it => it.fontName === boldFont);
+                            // If bold items at separator, exclude them (summary row); otherwise include them (data row)
+                            bodyBottomY = hasBoldAtSeparator ? bodyEndRule.y : bodyEndRule.y - 1;
+                        } else {
+                            // No end rule and no summary row found
+                            // Use the next table header if we found one, otherwise use conservative default
+                            if (nextTableHeader) {
+                                // Set boundary to just above the next table header
+                                bodyBottomY = nextTableHeader.y + 5;
+                                if (verbose) {
+                                    console.log(`DEBUG: No end rule or summary row found for table ${firstColName}, using next table header at y=${nextTableHeader.y.toFixed(2)} (boundary=${bodyBottomY.toFixed(2)})`);
+                                }
+                            } else {
+                                // No next table found either - use a conservative default (20px below header)
+                                bodyBottomY = bestY - 20;
+                                if (verbose) {
+                                    console.log(`DEBUG: No end rule, summary row, or next table found for table ${firstColName}, using conservative boundary 20px below header (y=${bodyBottomY.toFixed(2)})`);
+                                }
                             }
                         }
                     }
