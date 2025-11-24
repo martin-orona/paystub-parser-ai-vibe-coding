@@ -42,13 +42,72 @@ interface CliArgs {
 interface PiiScrubbingMapping {
     sourceValue: string;
     scrubbedValue: string;
-    fieldLabel?: string; // Optional field label for context-aware replacement
+    fieldLabel?: string; // Optional field label for context-aware replacement (row label like "CA", "REGULAR")
+    excelColumnHeader?: string; // Column header for distinguishing Amount vs YTD in tables
     excelTableContext?: string; // Which table in Excel this mapping came from (Earnings, TimeOff, Taxes, Deductions)
+    excelA1?: string; // Source cell reference in A1 style (e.g., C142)
+    excelR1C1?: string; // Source cell reference in R1C1 style (e.g., R142C3)
+    appliedCount?: number; // Times this mapping was applied
+    alreadyScrubbed?: boolean; // True if scrubbed value already present in target (source not found)
 }
 
 interface PiiScrubbingData {
     paystubFile: string;
     mappings: PiiScrubbingMapping[];
+}
+
+/**
+ * Resolves a file path that may contain glob-like patterns (*, ?) to actual file paths.
+ * Converts glob wildcards to regex and matches against directory contents.
+ * 
+ * @param filePath - The file path or glob pattern (e.g., "20250703*.PDF")
+ * @param baseDir - Optional base directory for relative paths
+ * @returns Array of resolved file paths
+ */
+async function resolveFileGlob(filePath: string, baseDir?: string): Promise<string[]> {
+    // Check if the path contains glob characters
+    const hasGlob = /[*?]/.test(filePath);
+
+    if (!hasGlob) {
+        // No glob, return the path as-is (caller will validate existence)
+        let resolvedPath = filePath;
+        if (!isAbsolute(filePath) && baseDir) {
+            resolvedPath = join(baseDir, filePath);
+        }
+        return [resolvedPath];
+    }
+
+    // Split into directory and filename pattern
+    const dir = dirname(filePath);
+    const pattern = basename(filePath);
+
+    // Resolve the directory
+    let searchDir = dir;
+    if (!isAbsolute(dir) && baseDir) {
+        searchDir = join(baseDir, dir);
+    } else if (dir === '.' && baseDir) {
+        searchDir = baseDir;
+    }
+
+    // Convert glob pattern to regex
+    // Escape regex special chars except * and ?, then convert * to .* and ? to .
+    const regexPattern = pattern
+        .replace(/[.+^${}()|[\]\\]/g, '\\$&')  // Escape regex special chars
+        .replace(/\*/g, '.*')                    // * matches any characters
+        .replace(/\?/g, '.');                    // ? matches single character
+    const regex = new RegExp(`^${regexPattern}$`, 'i');
+
+    // Read directory and filter by pattern
+    const files = await readdir(searchDir);
+    const matches = files
+        .filter(f => regex.test(f))
+        .map(f => join(searchDir, f));
+
+    if (matches.length === 0) {
+        throw new Error(`No files match pattern: ${filePath} (searched in ${searchDir})`);
+    }
+
+    return matches;
 }
 
 /**
@@ -105,7 +164,7 @@ interface ColumnRange {
 }
 
 /**
- * Finds the column header above an item by looking for field labels with similar X coordinate and higher Y
+ * Finds the column header above an item by looking for known column header texts with similar X coordinate and higher Y
  * 
  * This handles layouts where headers are side-by-side horizontally above their values:
  * ```
@@ -115,6 +174,9 @@ interface ColumnRange {
  * 
  * For "91786" at (x=563, y=719), this finds "Voucher Number" at (x=518, y=731)
  * because they have similar X coordinates and Voucher Number has a higher Y (above in PDF coordinates).
+ * 
+ * IMPORTANT: Only returns recognized column headers (Amount, YTD, Rate, Hours, etc.)
+ * to prevent arbitrary text from being misidentified as a column header.
  * 
  * @param items - Array of items with str, x, y properties
  * @param targetIndex - Index of the item we're finding the column header for
@@ -130,11 +192,27 @@ function getColumnHeaderFromCoordinates(items: any[], targetIndex: number): stri
     const targetY = targetItem.y;
 
     // Look for items ABOVE (higher Y in PDF coordinates) with similar X coordinate
-    // that are field labels
+    // that are KNOWN column headers
     const X_TOLERANCE = 50; // Items within 50 pixels horizontally are considered same column
-    const Y_SEARCH_RANGE = 50; // Look up to 50 pixels above for headers
+    const Y_SEARCH_RANGE = 100; // Look up to 100 pixels above for headers (increased for totals rows)
 
-    let bestMatch: { item: any; yDistance: number } | undefined;
+    // List of recognized column headers in paystub tables
+    // These are the only texts that should be considered as column headers
+    const KNOWN_COLUMN_HEADERS = [
+        'Amount', 'YTD', 'Rate', 'Hours', 'Type', 'Account',
+        'Available', 'to Use', 'Plan Year', 'Used', 'Available to Use', 'Plan Year Used'
+    ];
+
+    // Mapping to normalize partial headers to their full form
+    // (PDF sometimes splits multi-line headers into separate text items)
+    const HEADER_NORMALIZATION: Record<string, string> = {
+        'to Use': 'Available to Use',
+        'Available': 'Available to Use',
+        'Plan Year': 'Plan Year Used',
+        'Used': 'Plan Year Used'
+    };
+
+    let bestMatch: { item: any; yDistance: number; xDistance: number } | undefined;
 
     for (let i = 0; i < items.length; i++) {
         const item = items[i];
@@ -145,17 +223,90 @@ function getColumnHeaderFromCoordinates(items: any[], targetIndex: number): stri
             const xDiff = Math.abs(item.x - targetX);
             const yDiff = item.y - targetY; // Positive if item is above target
 
-            if (xDiff <= X_TOLERANCE && yDiff > 0 && yDiff <= Y_SEARCH_RANGE && isFieldLabel(str)) {
+            // Only match KNOWN column headers, not arbitrary field labels
+            const isKnownHeader = KNOWN_COLUMN_HEADERS.some(h =>
+                str === h || str.toLowerCase() === h.toLowerCase()
+            );
+
+            if (xDiff <= X_TOLERANCE && yDiff > 0 && yDiff <= Y_SEARCH_RANGE && isKnownHeader) {
                 // Found a potential column header
-                if (!bestMatch || yDiff < bestMatch.yDistance) {
-                    // Prefer the closest header
-                    bestMatch = { item, yDistance: yDiff };
+                // Prefer the closest header by Y distance, then by X distance as tiebreaker
+                if (!bestMatch || yDiff < bestMatch.yDistance ||
+                    (yDiff === bestMatch.yDistance && xDiff < bestMatch.xDistance)) {
+                    bestMatch = { item, yDistance: yDiff, xDistance: xDiff };
                 }
             }
         }
     }
 
-    return bestMatch ? bestMatch.item.str.trim() : undefined;
+    if (bestMatch) {
+        const headerText = bestMatch.item.str.trim();
+        // Normalize partial headers to their full form
+        return HEADER_NORMALIZATION[headerText] || headerText;
+    }
+    return undefined;
+}
+
+/**
+ * Finds a field label above an item by looking for text with similar X coordinate and higher Y
+ * 
+ * This handles vertical label-value layouts in metadata sections:
+ * ```
+ * Check Date          Voucher Number
+ * July 3, 2025        89554
+ * ```
+ * 
+ * Unlike getColumnHeaderFromCoordinates which only finds known table column headers,
+ * this function finds arbitrary field labels that describe the value below them.
+ * 
+ * @param items - Array of items with str, x, y properties
+ * @param targetIndex - Index of the item we're finding the field label for
+ * @returns The field label text, or undefined if not found
+ */
+function getFieldLabelAbove(items: any[], targetIndex: number): string | undefined {
+    const targetItem = items[targetIndex];
+    if (!targetItem || typeof targetItem.y !== 'number' || typeof targetItem.x !== 'number') {
+        return undefined;
+    }
+
+    const targetX = targetItem.x;
+    const targetY = targetItem.y;
+
+    // Look for items ABOVE (higher Y in PDF coordinates) with similar X coordinate
+    const X_TOLERANCE = 60; // Items within 60 pixels horizontally are considered same column
+    const Y_SEARCH_RANGE = 20; // Look up to 20 pixels above for labels (tight coupling)
+
+    let bestMatch: { item: any; yDistance: number; xDistance: number } | undefined;
+
+    for (let i = 0; i < items.length; i++) {
+        const item = items[i];
+        if (item && typeof item.str === 'string' && typeof item.x === 'number' && typeof item.y === 'number') {
+            const str = item.str.trim();
+
+            // Skip empty strings and numeric-only values
+            if (!str || !isFieldLabel(str)) {
+                continue;
+            }
+
+            // Check if this item is above the target and in the same column
+            const xDiff = Math.abs(item.x - targetX);
+            const yDiff = item.y - targetY; // Positive if item is above target
+
+            if (xDiff <= X_TOLERANCE && yDiff > 0 && yDiff <= Y_SEARCH_RANGE) {
+                // Found a potential field label
+                // Prefer the closest label by Y distance, then by X distance as tiebreaker
+                if (!bestMatch || yDiff < bestMatch.yDistance ||
+                    (yDiff === bestMatch.yDistance && xDiff < bestMatch.xDistance)) {
+                    bestMatch = { item, yDistance: yDiff, xDistance: xDiff };
+                }
+            }
+        }
+    }
+
+    if (bestMatch) {
+        return bestMatch.item.str.trim();
+    }
+    return undefined;
 }
 
 /**
@@ -518,19 +669,42 @@ async function parsePiiScrubbingExcel(filePath: string, paystubName: string): Pr
     // Updated when we encounter table headers, inherited by subsequent data rows
     const persistentColumnTableMap: Map<number, string> = new Map();
 
+    // Persistent column-to-header mapping (e.g., col 3 -> "Amount", col 4 -> "YTD")
+    // This allows distinguishing between Amount and YTD columns in tables like Taxes, Earnings
+    const persistentColumnHeaderMap: Map<number, string> = new Map();
+
+    // Helper: convert 0-based col index to Excel letters
+    const toA1 = (rowIndex: number, colIndex: number): string => {
+        let n = colIndex + 1;
+        let s = '';
+        while (n > 0) {
+            const rem = (n - 1) % 26;
+            s = String.fromCharCode(65 + rem) + s;
+            n = Math.floor((n - 1) / 26);
+        }
+        return s + (rowIndex + 1);
+    };
     // Helper function to add a mapping
-    const addMapping = (source: string, scrubbed: string, fieldLabel?: string, excelTableContext?: string) => {
-        // Include field label in the key to allow same value with different labels in different contexts
-        // This is critical because the same value (e.g., "4,980.96") can appear in multiple places:
-        // - As "Net Pay" in the Earnings Statement (label-value pair)
-        // - In the "Direct Deposits" table Amount column (table with label in first column)
-        // - In the "Total Direct Deposits" row
-        // By including the field label and table context, we create separate mappings for each context,
-        // enabling context-aware replacement during scrubbing
-        const mappingKey = `${source}::${scrubbed}::${fieldLabel || ''}::${excelTableContext || ''}`;
+    const addMapping = (rowIndex: number, colIndex: number, source: string, scrubbed: string, fieldLabel?: string, excelColumnHeader?: string, excelTableContext?: string) => {
+        // Include field label AND column header in the key to allow same value with different contexts
+        // This is critical because the same value (e.g., "245.25") can appear in multiple places:
+        // - As "CA" Amount in the Taxes table
+        // - As "CA" YTD in the Taxes table (same row, different column)
+        // By including the field label, column header, and table context, we create separate mappings
+        // for each unique position, enabling context-aware replacement during scrubbing
+        const mappingKey = `${source}::${scrubbed}::${fieldLabel || ''}::${excelColumnHeader || ''}::${excelTableContext || ''}`;
         if (!seenMappings.has(mappingKey)) {
             seenMappings.add(mappingKey);
-            mappings.push({ sourceValue: source, scrubbedValue: scrubbed, fieldLabel, excelTableContext });
+            mappings.push({
+                sourceValue: source,
+                scrubbedValue: scrubbed,
+                fieldLabel,
+                excelColumnHeader,
+                excelTableContext,
+                excelA1: toA1(rowIndex, colIndex),
+                excelR1C1: `R${rowIndex + 1}C${colIndex + 1}`,
+                appliedCount: 0
+            });
         }
     };
 
@@ -548,41 +722,64 @@ async function parsePiiScrubbingExcel(filePath: string, paystubName: string): Pr
         // Check if this row contains table headers and update the persistent map
         let foundHeaderInRow = false;
 
+        // Excel layout reference (rows are 1-indexed in Excel, 0-indexed here):
+        // - R112-R113 (rows 111-112): Check Date summary info (small tables at top)
+        // - R115-R119 (rows 114-118): Direct Deposits SUMMARY (duplicate at top)
+        // - R128-R131 (rows 127-130): Earnings Statement METADATA (label-value pairs, NOT a table)
+        // - R133+ (rows 132+): Main tables (Earnings, Deductions, Taxes, Direct Deposits, Time Off)
+        //
+        // We should only set table context for the MAIN tables (row >= 132), not for:
+        // - Summary tables at top (which would incorrectly persist to metadata rows)
+        // - Metadata section (which uses label-value pairs, not table format)
+        const isMainTableRegion = row >= 132; // Skip header/summary/metadata rows
+
         // Scan for table headers to determine which columns belong to which table
+        // Also capture column headers (Amount, YTD, Rate, Hours, etc.) for same-value disambiguation
         for (let col = 0; col <= 12; col++) {
             const cell = worksheet[XLSX.utils.encode_cell({ r: row, c: col })];
             if (cell && cell.v && typeof cell.v === 'string') {
                 const cellValue = String(cell.v).trim();
 
+                // Capture column headers for data columns (Amount, YTD, Rate, Hours, etc.)
+                // These help distinguish between same-value cells in different columns
+                // Only set these in the main table region to avoid confusion with summary headers
+                const columnHeaders = ['Amount', 'YTD', 'Rate', 'Hours', 'Type', 'Account', 'Available', 'Plan Year', 'Used'];
+                if (isMainTableRegion && columnHeaders.some(h => cellValue === h || cellValue.startsWith(h))) {
+                    persistentColumnHeaderMap.set(col, cellValue);
+                    foundHeaderInRow = true;
+                }
+
                 // When we find a table header, assign that table to this and nearby columns
-                // in the PERSISTENT map
-                if (cellValue === 'Earnings' || cellValue === 'Rate' || cellValue === 'Hours') {
-                    // Earnings table typically spans columns A-E (0-4)
-                    for (let i = 0; i <= 4; i++) persistentColumnTableMap.set(i, 'Earnings');
-                    currentExcelTableContext = 'Earnings';
-                    foundHeaderInRow = true;
-                } else if (cellValue === 'Deductions' && col >= 5) {
-                    // Deductions table on the right side (cols F-K, 5-10)
-                    for (let i = 5; i <= 10; i++) persistentColumnTableMap.set(i, 'Deductions');
-                    foundHeaderInRow = true;
-                } else if (cellValue === 'Deductions' && col <= 4) {
-                    // Deductions table on the left side (cols A-E, 0-4)
-                    for (let i = 0; i <= 4; i++) persistentColumnTableMap.set(i, 'Deductions');
-                    currentExcelTableContext = 'Deductions';
-                    foundHeaderInRow = true;
-                } else if (cellValue === 'Taxes' && col <= 4) {
-                    // Taxes table on the left side (cols A-E, 0-4)
-                    for (let i = 0; i <= 4; i++) persistentColumnTableMap.set(i, 'Taxes');
-                    currentExcelTableContext = 'Taxes';
-                    foundHeaderInRow = true;
-                } else if (cellValue === 'Direct Deposits' || cellValue === 'Type' || cellValue === 'Account') {
-                    // Direct Deposits table typically on right side (cols F-K, 5-10)
-                    for (let i = 5; i <= 10; i++) persistentColumnTableMap.set(i, 'DirectDeposits');
-                    foundHeaderInRow = true;
-                } else if (cellValue === 'Time Off' || cellValue === 'Available to Use' || cellValue === 'Plan Year Used') {
-                    // Time Off table typically on right side (cols F-K, 5-10)
-                    for (let i = 5; i <= 10; i++) persistentColumnTableMap.set(i, 'TimeOff');
-                    foundHeaderInRow = true;
+                // in the PERSISTENT map - ONLY in the main table region
+                if (isMainTableRegion) {
+                    if (cellValue === 'Earnings' || cellValue === 'Rate' || cellValue === 'Hours') {
+                        // Earnings table typically spans columns A-E (0-4)
+                        for (let i = 0; i <= 4; i++) persistentColumnTableMap.set(i, 'Earnings');
+                        currentExcelTableContext = 'Earnings';
+                        foundHeaderInRow = true;
+                    } else if (cellValue === 'Deductions' && col >= 5) {
+                        // Deductions table on the right side (cols F-K, 5-10)
+                        for (let i = 5; i <= 10; i++) persistentColumnTableMap.set(i, 'Deductions');
+                        foundHeaderInRow = true;
+                    } else if (cellValue === 'Deductions' && col <= 4) {
+                        // Deductions table on the left side (cols A-E, 0-4)
+                        for (let i = 0; i <= 4; i++) persistentColumnTableMap.set(i, 'Deductions');
+                        currentExcelTableContext = 'Deductions';
+                        foundHeaderInRow = true;
+                    } else if (cellValue === 'Taxes' && col <= 4) {
+                        // Taxes table on the left side (cols A-E, 0-4)
+                        for (let i = 0; i <= 4; i++) persistentColumnTableMap.set(i, 'Taxes');
+                        currentExcelTableContext = 'Taxes';
+                        foundHeaderInRow = true;
+                    } else if (cellValue === 'Direct Deposits' || cellValue === 'Type' || cellValue === 'Account') {
+                        // Direct Deposits table typically on right side (cols F-K, 5-10)
+                        for (let i = 5; i <= 10; i++) persistentColumnTableMap.set(i, 'DirectDeposits');
+                        foundHeaderInRow = true;
+                    } else if (cellValue === 'Time Off' || cellValue === 'Available to Use' || cellValue === 'Plan Year Used') {
+                        // Time Off table typically on right side (cols F-K, 5-10)
+                        for (let i = 5; i <= 10; i++) persistentColumnTableMap.set(i, 'TimeOff');
+                        foundHeaderInRow = true;
+                    }
                 }
             }
         }
@@ -646,7 +843,11 @@ async function parsePiiScrubbingExcel(filePath: string, paystubName: string): Pr
                     let cellFieldLabel = rowFieldLabel;
 
                     // Get the table context for this column
-                    const cellTableContext = persistentColumnTableMap.get(col) || currentExcelTableContext || '';
+                    // IMPORTANT: Only use persistent column map - don't fall back to currentExcelTableContext
+                    // for columns that weren't explicitly assigned to a table. This prevents metadata
+                    // label-value pairs (like "Voucher Number | 89554") from incorrectly inheriting
+                    // table context from a nearby table.
+                    const cellTableContext = persistentColumnTableMap.get(col) || '';
 
                     // PRIORITY 1: Check first column of THIS table for row label
                     // Find the leftmost column that belongs to the same table as the current column
@@ -660,20 +861,44 @@ async function parsePiiScrubbingExcel(filePath: string, paystubName: string): Pr
                             }
                         }
 
-                        // Check the first column of this table for a row label
-                        const firstColCell = worksheet[XLSX.utils.encode_cell({ r: row, c: firstColOfTable })];
-                        if (firstColCell && firstColCell.v && typeof firstColCell.v === 'string') {
-                            const firstColValue = String(firstColCell.v).trim();
-                            // If first column contains meaningful text, use it as the field label
-                            if (isFieldLabel(firstColValue)) {
-                                cellFieldLabel = firstColValue;
+                        // Search from the first column of the table towards the current column
+                        // to find the first cell with a meaningful text label (row label)
+                        // This handles tables where the row label isn't in the absolute first column:
+                        //   Col F: empty   Col G: empty   Col H: "DENTAL INS"   Col I: Amount   Col J: YTD
+                        for (let searchCol = firstColOfTable; searchCol < col; searchCol++) {
+                            const searchCell = worksheet[XLSX.utils.encode_cell({ r: row, c: searchCol })];
+                            if (searchCell && searchCell.v && typeof searchCell.v === 'string') {
+                                const searchValue = String(searchCell.v).trim();
+                                // If this cell contains meaningful text, use it as the field label
+                                if (isFieldLabel(searchValue)) {
+                                    cellFieldLabel = searchValue;
+                                    break; // Use the first text label found
+                                }
                             }
                         }
                     }
 
-                    // PRIORITY 2: If first column of table is empty/numeric, look for label immediately adjacent (1 column left)
-                    // This handles label-value pairs like "Net Pay" followed by the value
-                    if (!cellFieldLabel || cellFieldLabel === rowFieldLabel) {
+                    // PRIORITY 2: For cells NOT in a table, search leftward from the cell to find a label
+                    // This handles layouts where label precedes value:
+                    //   Col A: empty   Col B: "Salary"   Col C: "$8,081.54"
+                    let foundLabelLeftward = false;
+                    if (!cellTableContext && (!cellFieldLabel || cellFieldLabel === rowFieldLabel)) {
+                        for (let searchCol = col - 1; searchCol >= 0; searchCol--) {
+                            const searchCell = worksheet[XLSX.utils.encode_cell({ r: row, c: searchCol })];
+                            if (searchCell && searchCell.v && typeof searchCell.v === 'string') {
+                                const searchValue = String(searchCell.v).trim();
+                                if (isFieldLabel(searchValue)) {
+                                    cellFieldLabel = searchValue;
+                                    foundLabelLeftward = true;
+                                    break; // Use the first text label found (closest to the value)
+                                }
+                            }
+                        }
+                    }
+
+                    // PRIORITY 3: If still no label, look for label immediately adjacent (1 column left)
+                    // This is now a fallback for table cells where PRIORITY 1 didn't find a label
+                    if (cellTableContext && (!cellFieldLabel || cellFieldLabel === rowFieldLabel)) {
                         const adjacentCol = col - 1;
                         if (adjacentCol >= 0) {
                             const adjacentCell = worksheet[XLSX.utils.encode_cell({ r: row, c: adjacentCol })];
@@ -687,7 +912,27 @@ async function parsePiiScrubbingExcel(filePath: string, paystubName: string): Pr
                         }
                     }
 
-                    // Note: cellTableContext is already declared above when finding the first column of the table
+                    // PRIORITY 4: Check the cell directly above for a label
+                    // This handles vertical label-value layouts:
+                    //   Row 191: "Voucher Number"
+                    //   Row 192: "89554"
+                    // Only use this if we didn't find a label by searching leftward
+                    if (!foundLabelLeftward && (!cellFieldLabel || cellFieldLabel === rowFieldLabel)) {
+                        const aboveRow = row - 1;
+                        if (aboveRow >= 0) {
+                            const aboveCell = worksheet[XLSX.utils.encode_cell({ r: aboveRow, c: col })];
+                            if (aboveCell && aboveCell.v && typeof aboveCell.v === 'string') {
+                                const aboveValue = String(aboveCell.v).trim();
+                                // If cell above contains text (not just numbers), use it as the field label
+                                if (isFieldLabel(aboveValue)) {
+                                    cellFieldLabel = aboveValue;
+                                }
+                            }
+                        }
+                    }
+
+                    // Get the column header for this column (e.g., "Amount", "YTD")
+                    const cellColumnHeader = persistentColumnHeaderMap.get(col);
 
                     // Warn if there are multiple consecutive spaces (potential mismatch issue)
                     if (/\s{2,}/.test(sourceValue) || /\s{2,}/.test(scrubbedValue)) {
@@ -700,51 +945,8 @@ async function parsePiiScrubbingExcel(filePath: string, paystubName: string): Pr
                         console.warn(`   Please fix the spacing in the Excel file to ensure proper matching.`);
                     }
 
-                    // Add the base mapping with field label and Excel table context
-                    addMapping(sourceValue, scrubbedValue, cellFieldLabel, cellTableContext);
-
-                    // Check if this looks like an Excel date serial number (5-digit number)
-                    if (/^\d{5}$/.test(sourceValue) && /^\d{5}$/.test(scrubbedValue)) {
-                        const sourceDate = excelDateToJSDate(Number(sourceValue));
-                        const scrubbedDate = excelDateToJSDate(Number(scrubbedValue));
-
-                        if (sourceDate && scrubbedDate) {
-                            // Format as "Month Day, Year" (e.g., "August 1, 2025")
-                            const sourceFormatted = formatDate(sourceDate);
-                            const scrubbedFormatted = formatDate(scrubbedDate);
-                            addMapping(sourceFormatted, scrubbedFormatted, cellFieldLabel, cellTableContext);
-                        }
-                    }
-
-                    // Check if this is a number that might need comma formatting
-                    const sourceNum = parseFloat(sourceValue);
-                    const scrubbedNum = parseFloat(scrubbedValue);
-                    if (!isNaN(sourceNum) && !isNaN(scrubbedNum)) {
-                        // Always add properly formatted decimal version (with .00 if needed)
-                        // This handles cases like "116.6" => "240.00" where PDF has "116.60" but Excel has "116.6"
-                        const sourceFormatted = formatNumberWithCommas(sourceNum);
-                        const scrubbedFormatted = formatNumberWithCommas(scrubbedNum);
-                        if (sourceFormatted !== sourceValue || scrubbedFormatted !== scrubbedValue) {
-                            // Only add formatted mapping if an exact match doesn't already exist
-                            // This prevents "117.9" formatted to "117.90" => "1,680.00" from conflicting
-                            // with an explicit Excel cell "117.90" => "1.00"
-                            const formattedKey = `${sourceFormatted}::.*::${cellFieldLabel || ''}::${cellTableContext || ''}`;
-                            const exactMatchExists = Array.from(seenMappings).some(key => {
-                                const parts = key.split('::');
-                                return parts[0] === sourceFormatted &&
-                                    parts[2] === (cellFieldLabel || '') &&
-                                    parts[3] === (cellTableContext || '');
-                            });
-                            if (!exactMatchExists) {
-                                addMapping(sourceFormatted, scrubbedFormatted, cellFieldLabel, cellTableContext);
-                            }
-                        }
-
-                        // Add currency-formatted version ($)
-                        const sourceCurrency = `$${formatNumberWithCommas(sourceNum)}`;
-                        const scrubbedCurrency = `$${formatNumberWithCommas(scrubbedNum)}`;
-                        addMapping(sourceCurrency, scrubbedCurrency, cellFieldLabel, cellTableContext);
-                    }
+                    // Add ONLY the exact mapping; no numeric/date normalization variants
+                    addMapping(row, col, sourceValue, scrubbedValue, cellFieldLabel, cellColumnHeader, cellTableContext);
                 }
             }
         }
@@ -843,6 +1045,7 @@ async function handleJsonSimplification(options: CliArgs): Promise<void> {
 
 /**
  * Recursively remove specified properties from JSON object
+ * Also converts textItems arrays from [{str: "text"}] to just ["text"] for readability
  */
 function simplifyJsonObject(obj: any, propertiesToRemove: string[]): number {
     let removedCount = 0;
@@ -855,18 +1058,25 @@ function simplifyJsonObject(obj: any, propertiesToRemove: string[]): number {
             }
         }
     } else if (typeof obj === 'object' && obj !== null) {
-        // Remove empty/whitespace-only items from textItems/items arrays (reduces noise)
+        // Simplify textItems/items arrays: filter empty, then convert to plain strings
         for (const arrayKey of ['textItems', 'items']) {
             if (obj[arrayKey] && Array.isArray(obj[arrayKey])) {
                 const originalLength = obj[arrayKey].length;
-                obj[arrayKey] = obj[arrayKey].filter((item: any) => {
-                    if (item && typeof item === 'object' && typeof item.str === 'string') {
-                        const str = item.str;
-                        // Keep items that have non-whitespace content
-                        return str.trim().length > 0;
-                    }
-                    return true; // Keep non-string items
-                });
+                // Filter out empty/whitespace-only items and convert to plain strings
+                obj[arrayKey] = obj[arrayKey]
+                    .filter((item: any) => {
+                        if (item && typeof item === 'object' && typeof item.str === 'string') {
+                            return item.str.trim().length > 0;
+                        }
+                        return true; // Keep non-object items
+                    })
+                    .map((item: any) => {
+                        // Convert {str: "text"} to just "text"
+                        if (item && typeof item === 'object' && typeof item.str === 'string') {
+                            return item.str;
+                        }
+                        return item;
+                    });
                 const filtered = originalLength - obj[arrayKey].length;
                 if (filtered > 0) {
                     removedCount += filtered;
@@ -1075,11 +1285,12 @@ async function handleTestFixtureGeneration(options: CliArgs): Promise<void> {
         console.log(`PII Source Excel: ${options.testFixturesScrubPiiSource}`);
     }
 
-    // Resolve the source file path
-    let sourceFilePath = options.file[0];
-    if (!isAbsolute(sourceFilePath)) {
-        sourceFilePath = options.directory ? join(options.directory, sourceFilePath) : sourceFilePath;
+    // Resolve the source file path (supports glob patterns like "20250703*.PDF")
+    const resolvedFiles = await resolveFileGlob(options.file[0], options.directory);
+    if (resolvedFiles.length > 1) {
+        throw new Error(`--test:fixtures:generate expects a single file, but pattern matched ${resolvedFiles.length} files: ${resolvedFiles.join(', ')}`);
     }
+    const sourceFilePath = resolvedFiles[0];
 
     // Verify file exists
     const fileStats = await stat(sourceFilePath).catch(() => null);
@@ -1193,15 +1404,29 @@ async function handlePiiScrubbing(options: CliArgs): Promise<void> {
     if (!options.testFixturesScrubPiiPaystub) {
         throw new Error('--test:fixtures:scrub_pii_paystub is required when using --test:fixtures:scrub_pii');
     }
-    if (!options.testFixturesScrubPiiTarget || options.testFixturesScrubPiiTarget.length === 0) {
-        throw new Error('--test:fixtures:scrub_pii_target is required when using --test:fixtures:scrub_pii');
+
+    // If no target files provided, derive defaults from paystub filename
+    let targetFiles = options.testFixturesScrubPiiTarget || [];
+    if (targetFiles.length === 0) {
+        // Extract date from paystub filename (e.g., "20250801 - Classy - Pay Statement - ..." -> "20250801")
+        const dateMatch = options.testFixturesScrubPiiPaystub.match(/^(\d{8})/);
+        if (!dateMatch) {
+            throw new Error(`Could not extract date (YYYYMMDD) from paystub filename: "${options.testFixturesScrubPiiPaystub}". Expected format: "YYYYMMDD - ..."`);
+        }
+        const dateStr = dateMatch[1];
+        targetFiles = [
+            `fixtures/paystub_${dateStr}.json`,
+            `fixtures/paystub_${dateStr}_tables.txt`
+        ];
+        console.log(`No --test:fixtures:scrub_pii_target provided; defaulting to:`);
+        targetFiles.forEach(f => console.log(`  - ${f}`));
     }
 
     if (options.verbose) {
         console.log('\n=== PII Scrubbing Mode ===');
         console.log(`Source Excel: ${options.testFixturesScrubPiiSource}`);
         console.log(`Paystub: ${options.testFixturesScrubPiiPaystub}`);
-        console.log(`Target files: ${options.testFixturesScrubPiiTarget.join(', ')}`);
+        console.log(`Target files: ${targetFiles.join(', ')}`);
     }
 
     // Parse the Excel file to get PII scrubbing mappings
@@ -1214,13 +1439,14 @@ async function handlePiiScrubbing(options: CliArgs): Promise<void> {
         console.log(`\nFound ${piiData.mappings.length} PII mappings:`);
         piiData.mappings.forEach(m => {
             const fieldInfo = m.fieldLabel ? ` [${m.fieldLabel}]` : '';
+            const colInfo = m.excelColumnHeader ? ` {${m.excelColumnHeader}}` : '';
             const tableInfo = m.excelTableContext ? ` (${m.excelTableContext} table)` : '';
-            console.log(`  "${m.sourceValue}" => "${m.scrubbedValue}"${fieldInfo}${tableInfo}`);
+            console.log(`  "${m.sourceValue}" => "${m.scrubbedValue}"${fieldInfo}${colInfo}${tableInfo}`);
         });
     }
 
     // Apply mappings to each target file
-    for (const targetFile of options.testFixturesScrubPiiTarget) {
+    for (const targetFile of targetFiles) {
         if (options.verbose) {
             console.log(`\n=== Processing target file: ${targetFile} ===`);
         }
@@ -1231,6 +1457,15 @@ async function handlePiiScrubbing(options: CliArgs): Promise<void> {
 
         if (!isJson && !isTxt) {
             console.warn(`Skipping unsupported file type: ${targetFile}`);
+            continue;
+        }
+
+        // Check if file exists; skip if not
+        try {
+            await stat(targetFile);
+        } catch {
+            console.log(`  Skipping (file does not exist): ${targetFile}`);
+            console.log(`    Hint: Use --test:fixtures:generate to create fixture files from a source PDF`);
             continue;
         }
 
@@ -1248,6 +1483,14 @@ async function handlePiiScrubbing(options: CliArgs): Promise<void> {
             // For JSON files, parse and only replace text in "str" properties and "text" fields
             const jsonData = JSON.parse(content);
             replacementCount = scrubJsonObject(jsonData, sortedMappings, options.verbose);
+
+            // Check for mappings where source not found but scrubbed value already present
+            const jsonString = JSON.stringify(jsonData);
+            for (const mapping of sortedMappings) {
+                if (!mapping.appliedCount && jsonString.includes(mapping.scrubbedValue)) {
+                    mapping.alreadyScrubbed = true;
+                }
+            }
 
             // Note: The text reconstruction is handled by scrubJsonObject which updates str properties in-place
             // The pagesDetailed.textItems[].str values are already scrubbed, no further action needed
@@ -1275,9 +1518,16 @@ async function handlePiiScrubbing(options: CliArgs): Promise<void> {
                 if (matches) {
                     content = content.replace(regex, mapping.scrubbedValue);
                     replacementCount += matches.length;
+                    mapping.appliedCount = (mapping.appliedCount || 0) + matches.length;
                     if (options.verbose) {
                         console.log(`  Replaced ${matches.length}x: "${mapping.sourceValue}" => "${mapping.scrubbedValue}"`);
                     }
+                }
+            }
+            // Check for mappings where source not found but scrubbed value already present
+            for (const mapping of sortedMappings) {
+                if (!mapping.appliedCount && content.includes(mapping.scrubbedValue)) {
+                    mapping.alreadyScrubbed = true;
                 }
             }
         }
@@ -1291,23 +1541,54 @@ async function handlePiiScrubbing(options: CliArgs): Promise<void> {
         }
     }
 
+    // After processing all targets, verify every mapping was applied at least once
+    // Exclude mappings where the scrubbed value is already present (previously scrubbed or never had PII)
+    const alreadyScrubbedCount = piiData.mappings.filter(m => !m.appliedCount && m.alreadyScrubbed).length;
+    const unmatched = piiData.mappings.filter(m => !m.appliedCount && !m.alreadyScrubbed);
+
+    if (alreadyScrubbedCount > 0) {
+        console.log(`\n✓ ${alreadyScrubbedCount} mapping(s) skipped (target already contains scrubbed value).`);
+    }
+
+    if (unmatched.length > 0) {
+        console.error(`\n✗ ${unmatched.length} mapping(s) were NOT applied (source value not found, scrubbed value also missing).`);
+        for (const m of unmatched) {
+            const labelInfo = m.fieldLabel ? ` [${m.fieldLabel}]` : '';
+            const colInfo = m.excelColumnHeader ? ` {${m.excelColumnHeader}}` : '';
+            const tableInfo = m.excelTableContext ? ` (${m.excelTableContext})` : '';
+            console.error(`  - ${m.excelA1 || '?'} / ${m.excelR1C1 || '?'}: "${m.sourceValue}" => "${m.scrubbedValue}"${labelInfo}${colInfo}${tableInfo}`);
+        }
+        console.error('\nFailure: At least one Excel mapping source value was not found verbatim in the target file(s).');
+        console.error('Action: Adjust the Excel Source Data cells so their formatted values match the extracted JSON/text exactly.');
+        // Non-zero exit by default to signal mismatch
+        process.exitCode = 1;
+    } else {
+        console.log('\n✓ All mappings applied or already scrubbed (no unmatched source values).');
+    }
+
     console.log('\n=== PII Scrubbing Complete ===');
 }
 
 /**
  * Recursively scrub PII from JSON object, only replacing text in "str" and "text" properties
- * Uses field-label-aware replacement with table context tracking
+ * Uses field-label-aware replacement with table context and column header tracking
  * 
  * Context-Aware Replacement Strategy:
  * - Tracks the current field label by monitoring "str" values as we traverse the JSON
+ * - Tracks the column header (Amount, YTD, etc.) using X coordinates
  * - When a value is encountered, it's only replaced if:
  *   1. A mapping exists for that source=>scrubbed value pair, AND
- *   2. The mapping's field label matches the current field label context
+ *   2. The mapping's field label matches the current field label context, AND
+ *   3. The mapping's column header matches (if specified)
  * 
  * Field Label Tracking:
  * - Updates currentFieldLabel when encountering non-numeric text values
  * - Excludes formatted numbers (e.g., "4,980.96"), currency ("$123.00"), percentages from being labels
  * - This prevents values from being mistaken as labels
+ * 
+ * Column Header Tracking:
+ * - Uses getColumnHeaderFromCoordinates() to find headers like "Amount", "YTD" above each value
+ * - Essential for distinguishing same-value cells in different columns (e.g., CA Amount vs CA YTD)
  * 
  * Example:
  * When processing: {str: "Net Pay"}, {str: "4,980.96"}
@@ -1320,11 +1601,12 @@ async function handlePiiScrubbing(options: CliArgs): Promise<void> {
  * @param mappings - Array of PII mappings with source, scrubbed, and optional field label
  * @param verbose - Whether to log debug information about replacement decisions
  * @param context - Current path context for debugging (array of keys)
- * @param prevFieldLabel - Field label from parent/previous sibling for context
+ * @param prevFieldLabel - Field label from parent/previous sibling for context (row label like "CA")
  * @param tableContext - Current table name (e.g., "TimeOff", "Earnings") for multi-table fields
+ * @param columnHeader - Column header (e.g., "Amount", "YTD") for same-row disambiguation
  * @returns Number of replacements made
  */
-function scrubJsonObject(obj: any, mappings: PiiScrubbingMapping[], verbose: boolean, context: string[] = [], prevFieldLabel?: string, tableContext?: string): number {
+function scrubJsonObject(obj: any, mappings: PiiScrubbingMapping[], verbose: boolean, context: string[] = [], prevFieldLabel?: string, tableContext?: string, columnHeader?: string): number {
     let replacementCount = 0;
 
     if (typeof obj === 'string') {
@@ -1378,24 +1660,36 @@ function scrubJsonObject(obj: any, mappings: PiiScrubbingMapping[], verbose: boo
                     if (rowLabel) {
                         lastFieldLabel = rowLabel;
                     }
-                    // PRIORITY 2: Check for column header above this item (for vertical label-value layouts)
-                    // This handles layouts where headers are side-by-side horizontally:
+                    // PRIORITY 2: Check for field label directly above this item
+                    // This handles vertical label-value layouts in metadata sections:
                     //   Check Date          Voucher Number
-                    //   March 21, 2025      91786
-                    // Only use column headers when row labels aren't found (outside of tables)
+                    //   July 3, 2025        89554
                     else {
-                        const columnHeader = getColumnHeaderFromCoordinates(obj, i);
-                        if (columnHeader) {
-                            lastFieldLabel = columnHeader;
+                        const labelAbove = getFieldLabelAbove(obj, i);
+                        if (labelAbove) {
+                            lastFieldLabel = labelAbove;
+                        }
+                        // PRIORITY 3: Check for column header above this item (for table column headers)
+                        // This is for known column headers like Amount, YTD, etc.
+                        else {
+                            const colHeader = getColumnHeaderFromCoordinates(obj, i);
+                            if (colHeader) {
+                                lastFieldLabel = colHeader;
+                            }
                         }
                     }
                 }
-                replacementCount += scrubJsonObject(item, mappings, verbose, context, lastFieldLabel, currentTableContext);
+
+                // Get the column header for this item (Amount, YTD, etc.) for disambiguation
+                const itemColumnHeader = getColumnHeaderFromCoordinates(obj, i);
+
+                replacementCount += scrubJsonObject(item, mappings, verbose, context, lastFieldLabel, currentTableContext, itemColumnHeader);
             }
         }
     } else if (typeof obj === 'object' && obj !== null) {
         let currentFieldLabel = prevFieldLabel;
         let currentTableContext = tableContext;
+        let currentColumnHeader = columnHeader;
 
         for (const key in obj) {
             if (obj.hasOwnProperty(key)) {
@@ -1474,12 +1768,12 @@ function scrubJsonObject(obj: any, mappings: PiiScrubbingMapping[], verbose: boo
                         }
                     }
                     // Three-pass replacement strategy for maximum accuracy:
-                    // 1. Field label + table context match (most specific)
-                    // 2. Field label match only (moderately specific)
+                    // 1. Field label + table context + column header match (most specific)
+                    // 2. Field label + column header match only (moderately specific)
                     // 3. No field label (least specific, fallback only if no better match exists in current context)
 
                     // Check if there are any APPLICABLE labeled mappings for this value
-                    // A mapping is applicable if it matches and isn't excluded by table context mismatch OR field label mismatch
+                    // A mapping is applicable if it matches and isn't excluded by table/field label/column header mismatch
                     const hasApplicableLabeledMappings = mappings.some(m => {
                         const isStrField = key === 'str';
                         const exactValueMatch = isStrField && trimmedValue === m.sourceValue;
@@ -1497,10 +1791,15 @@ function scrubJsonObject(obj: any, mappings: PiiScrubbingMapping[], verbose: boo
                             return false;
                         }
 
+                        // Exclude if there's a column header mismatch
+                        if (m.excelColumnHeader && currentColumnHeader && m.excelColumnHeader.toLowerCase() !== currentColumnHeader.toLowerCase()) {
+                            return false;
+                        }
+
                         return true;
                     });
 
-                    // Pass 1: Apply mappings with exact field label + table context matches
+                    // Pass 1: Apply mappings with exact field label + table context + column header matches (most specific)
                     for (const mapping of mappings) {
                         // Skip if this mapping was already handled specially for text blocks
                         if (speciallyHandledMappings.has(mapping)) {
@@ -1523,29 +1822,43 @@ function scrubJsonObject(obj: any, mappings: PiiScrubbingMapping[], verbose: boo
                         if (matches) {
                             let shouldReplace = false;
 
-                            // Only apply if we have both field label AND table context match
+                            // Only apply if we have field label AND table context match
+                            // Also check column header if the mapping has one
                             if (mapping.fieldLabel && mapping.fieldLabel.trim() && mapping.excelTableContext && currentTableContext && currentFieldLabel) {
                                 const fieldLabelMatch = mapping.fieldLabel.trim().toLowerCase() === currentFieldLabel.trim().toLowerCase();
                                 const tableContextMatch = mapping.excelTableContext === currentTableContext;
 
-                                if (fieldLabelMatch && tableContextMatch) {
+                                // If mapping has a column header, require it to match
+                                // This distinguishes CA Amount vs CA YTD
+                                let columnHeaderMatch = true;
+                                if (mapping.excelColumnHeader && currentColumnHeader) {
+                                    columnHeaderMatch = mapping.excelColumnHeader.toLowerCase() === currentColumnHeader.toLowerCase();
+                                } else if (mapping.excelColumnHeader && !currentColumnHeader) {
+                                    // Mapping requires column header but we don't have one - skip
+                                    columnHeaderMatch = false;
+                                }
+
+                                if (fieldLabelMatch && tableContextMatch && columnHeaderMatch) {
                                     shouldReplace = true;
                                 } else {
                                     if (verbose) {
-                                        const mismatchReason = !fieldLabelMatch ? 'field label mismatch' : 'table mismatch';
-                                        console.log(`  [DEBUG] Skipped mapping (${mismatchReason}): mapping.fieldLabel="${mapping.fieldLabel}" currentFieldLabel="${currentFieldLabel}" excelTable="${mapping.excelTableContext}" jsonTable="${currentTableContext}" value="${value}" mapping="${mapping.sourceValue}"=>"${mapping.scrubbedValue}"`);
+                                        const mismatchReason = !fieldLabelMatch ? 'field label mismatch' :
+                                            !tableContextMatch ? 'table mismatch' : 'column header mismatch';
+                                        console.log(`  [DEBUG] Skipped mapping (${mismatchReason}): mapping.fieldLabel="${mapping.fieldLabel}" currentFieldLabel="${currentFieldLabel}" excelTable="${mapping.excelTableContext}" jsonTable="${currentTableContext}" mappingColHeader="${mapping.excelColumnHeader || '(none)'}" jsonColHeader="${currentColumnHeader || '(none)'}" value="${value}" mapping="${mapping.sourceValue}"=>"${mapping.scrubbedValue}"`);
                                     }
                                 }
                             }
 
                             if (shouldReplace) {
                                 newValue = newValue.replace(regex, mapping.scrubbedValue);
+                                mapping.appliedCount = (mapping.appliedCount || 0) + matches.length;
                                 replacementCount += matches.length;
                                 if (verbose) {
                                     const labelInfo = mapping.fieldLabel ? ` [field: ${mapping.fieldLabel}]` : '';
+                                    const colHeaderInfo = mapping.excelColumnHeader ? ` {col: ${mapping.excelColumnHeader}}` : '';
                                     const excelTableInfo = mapping.excelTableContext ? ` [Excel: ${mapping.excelTableContext}]` : '';
                                     const jsonTableInfo = currentTableContext ? ` [JSON: ${currentTableContext}]` : '';
-                                    console.log(`  Replaced ${matches.length}x in \"${key}\": \"${mapping.sourceValue}\" => \"${mapping.scrubbedValue}\"${labelInfo}${excelTableInfo}${jsonTableInfo}`);
+                                    console.log(`  Replaced ${matches.length}x in \"${key}\": \"${mapping.sourceValue}\" => \"${mapping.scrubbedValue}\"${labelInfo}${colHeaderInfo}${excelTableInfo}${jsonTableInfo}`);
                                 }
                                 break; // Found exact match, don't continue
                             }
@@ -1570,23 +1883,37 @@ function scrubJsonObject(obj: any, mappings: PiiScrubbingMapping[], verbose: boo
                         if (matches) {
                             let shouldReplace = false;
 
-                            // Apply if field label matches (regardless of table context)
+                            // Apply if field label matches AND column header matches (if mapping has one)
                             if (mapping.fieldLabel && mapping.fieldLabel.trim() && currentFieldLabel &&
                                 mapping.fieldLabel.trim().toLowerCase() === currentFieldLabel.trim().toLowerCase()) {
-                                shouldReplace = true;
-                                if (verbose) {
-                                    console.log(`  [DEBUG] Field label match: mapping.fieldLabel="${mapping.fieldLabel}" currentFieldLabel="${currentFieldLabel}" tableContext="${currentTableContext || '(none)'}" value="${value}" mapping="${mapping.sourceValue}"=>"${mapping.scrubbedValue}"`);
+
+                                // Check column header if the mapping has one
+                                let columnHeaderOk = true;
+                                if (mapping.excelColumnHeader && currentColumnHeader) {
+                                    columnHeaderOk = mapping.excelColumnHeader.toLowerCase() === currentColumnHeader.toLowerCase();
+                                } else if (mapping.excelColumnHeader && !currentColumnHeader) {
+                                    // Mapping requires column header but we don't have one - skip in Pass 2
+                                    columnHeaderOk = false;
+                                }
+
+                                if (columnHeaderOk) {
+                                    shouldReplace = true;
+                                    if (verbose) {
+                                        console.log(`  [DEBUG] Field label match: mapping.fieldLabel="${mapping.fieldLabel}" currentFieldLabel="${currentFieldLabel}" tableContext="${currentTableContext || '(none)'}" colHeader="${currentColumnHeader || '(none)'}" value="${value}" mapping="${mapping.sourceValue}"=>"${mapping.scrubbedValue}"`);
+                                    }
                                 }
                             }
 
                             if (shouldReplace) {
                                 newValue = newValue.replace(regex, mapping.scrubbedValue);
+                                mapping.appliedCount = (mapping.appliedCount || 0) + matches.length;
                                 replacementCount += matches.length;
                                 if (verbose) {
                                     const labelInfo = mapping.fieldLabel ? ` [field: ${mapping.fieldLabel}]` : '';
+                                    const colHeaderInfo = mapping.excelColumnHeader ? ` {col: ${mapping.excelColumnHeader}}` : '';
                                     const excelTableInfo = mapping.excelTableContext ? ` [Excel: ${mapping.excelTableContext}]` : '';
                                     const jsonTableInfo = currentTableContext ? ` [JSON: ${currentTableContext}]` : '';
-                                    console.log(`  Replaced ${matches.length}x in \"${key}\": \"${mapping.sourceValue}\" => \"${mapping.scrubbedValue}\"${labelInfo}${excelTableInfo}${jsonTableInfo}`);
+                                    console.log(`  Replaced ${matches.length}x in \"${key}\": \"${mapping.sourceValue}\" => \"${mapping.scrubbedValue}\"${labelInfo}${colHeaderInfo}${excelTableInfo}${jsonTableInfo}`);
                                 }
                                 break;
                             }
@@ -1611,6 +1938,7 @@ function scrubJsonObject(obj: any, mappings: PiiScrubbingMapping[], verbose: boo
 
                             if (matches && (!mapping.fieldLabel || !mapping.fieldLabel.trim())) {
                                 newValue = newValue.replace(regex, mapping.scrubbedValue);
+                                mapping.appliedCount = (mapping.appliedCount || 0) + matches.length;
                                 replacementCount += matches.length;
                                 if (verbose) {
                                     const excelTableInfo = mapping.excelTableContext ? ` [Excel: ${mapping.excelTableContext}]` : '';
@@ -1661,6 +1989,7 @@ function scrubJsonObject(obj: any, mappings: PiiScrubbingMapping[], verbose: boo
                                 const isSimpleNumeric = /^[\d,.$%-]+$/.test(trimmedValue);
                                 if (trimmedValue.length < 100 && trimmedValue === mapping.sourceValue && !isSimpleNumeric) {
                                     newValue = newValue.replace(regex, mapping.scrubbedValue);
+                                    mapping.appliedCount = (mapping.appliedCount || 0) + matches.length;
                                     replacementCount += matches.length;
                                     if (verbose) {
                                         const labelInfo = mapping.fieldLabel ? ` [field: ${mapping.fieldLabel}]` : '';
@@ -1679,7 +2008,7 @@ function scrubJsonObject(obj: any, mappings: PiiScrubbingMapping[], verbose: boo
                     }
                     obj[key] = newValue;
                 } else if (typeof value === 'object' && value !== null) {
-                    replacementCount += scrubJsonObject(value, mappings, verbose, context, currentFieldLabel, currentTableContext);
+                    replacementCount += scrubJsonObject(value, mappings, verbose, context, currentFieldLabel, currentTableContext, currentColumnHeader);
                 }
             }
         }

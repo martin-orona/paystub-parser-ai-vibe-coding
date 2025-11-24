@@ -26,6 +26,22 @@ Row M+1: | [Source values across columns A-M] | [Scrubbed values across columns 
 - **Columns N-Z** (13 columns): Scrubbed data (sanitized values)
 - The scrubbed data mirrors the exact layout of the source data, offset by 13 columns
 
+### Excel Row Regions (Per Paystub Section)
+
+Each paystub section in the Excel file has distinct regions that map to different parts of the PDF:
+
+| Region | Rows (relative) | Description | Table Detection |
+|--------|-----------------|-------------|-----------------|
+| Header | R111-R114 | Paystub filename and metadata | Ignored |
+| Check Summary | R112-R113 | Small "tables" with Check Date and Voucher Number at top of PDF | Ignored (summary) |
+| Direct Deposits Summary | R115-R119 | Duplicate Direct Deposits table for quick reference | Ignored (summary) |
+| Earnings Statement Metadata | R128-R131 | Label-value pairs (Employee ID, Net Pay, Salary, etc.) | NOT a table - uses label-value parsing |
+| Main Tables | R133+ | Earnings, Deductions, Taxes, Direct Deposits, Time Off | Full table detection |
+
+**Important:** Table detection only activates for rows >= 132 (R133+). Earlier rows are treated as metadata/summaries to prevent:
+- Summary table headers from persisting into unrelated rows
+- Metadata label-value pairs from incorrectly inheriting table context
+
 ### Table Types in Excel
 
 The Excel data contains different table formats that match the paystub structure:
@@ -106,20 +122,41 @@ Each mapping consists of:
 
 ### Field Label Detection (Excel Parsing)
 
-For each value cell in Excel, the system identifies the appropriate field label using a **two-priority strategy**:
+For each value cell in Excel, the system identifies the appropriate field label using a **four-priority strategy**:
 
-**PRIORITY 1: First column of the table** (for table rows)
+**PRIORITY 1: First text label in table row** (for data tables)
 1. Determine which table the current column belongs to using the persistent column→table map
-2. Search leftward from the current column to find the leftmost column of that specific table
-3. Use the value in that first column as the field label (e.g., "Total Direct Deposits", "REGULAR", "SICK")
+2. Search leftward from the current column toward the first column of the specific table
+3. Find the first cell containing a text label (not numeric, not date, not empty)
+4. Use that label as the field label (e.g., "Total Direct Deposits", "DENTAL INS", "REGULAR")
 
-**PRIORITY 2: Adjacent column** (for label-value pairs)
-1. If the first column of the table is empty or numeric, check the column immediately to the left (offset -1)
-2. Use that value if it contains text (e.g., "Net Pay" for Earnings Statement format)
+**Example - Deductions table:**
+```
+Row 134:  Col A: "DENTAL INS" | Col B: "7.74" | Col C: "15.48"
+                 ^--- First text label found searching leftward from Col B or C
+```
+
+**PRIORITY 2: Leftward search for non-table cells**
+1. If the cell is NOT in a detected table, search leftward from current column
+2. Find the nearest text label in the same row
+3. Use for standalone label-value pairs (e.g., "Net Pay" | "4,980.96")
+
+**PRIORITY 3: Adjacent column fallback** (for tables without row labels)
+1. If PRIORITY 1 finds no text label, check the column immediately to the left (col - 1)
+2. Use that value if it contains text
+
+**PRIORITY 4: Cell above** (lowest priority)
+1. Only used if no leftward label is found
+2. Check the cell directly above (same column, previous row)
+3. Use for column-header style layouts (header row above data row)
 
 **Why this matters:**
 - **Side-by-side tables**: Tables like Direct Deposits (columns F-K) appear next to other data. The first column is F, not A.
-- **Prevents incorrect labels**: Without this logic, intermediate column values like "C" (account type in column I) would incorrectly be used as the field label instead of "Total Direct Deposits" (the actual row label in column F).
+- **Row labels within tables**: For tables like Deductions, the row label appears in the first column of that specific table, not necessarily column A.
+- **Prevents incorrect labels**: Without this logic, intermediate column values or values from rows above would incorrectly override the proper row label.
+
+**Critical: Map clearing at section boundaries**
+The `persistentColumnTableMap` and `persistentColumnHeaderMap` are cleared at the start of each paystub section (when "Paystub File" header is detected) to prevent table headers from one section persisting into another.
 
 ### Field Label Tracking (JSON Scrubbing)
 
@@ -202,6 +239,7 @@ March 21, 2025      91786
 
 **Process:**
 - Looks for items **above** the target (higher Y) with similar X coordinate (±50 pixels)
+- When multiple candidates have the same Y distance, uses **X-distance as tiebreaker** to pick the closest horizontal match
 - Returns the closest column header that qualifies as a field label
 
 Example:
@@ -210,6 +248,37 @@ y=731.232: "Voucher Number" at x=518.4
 y=719.280: "91786" at x=563.184
 → Label for "91786" = "Voucher Number"
 ```
+
+**X-Distance Tiebreaker Example:**
+When two column headers are on the same row (same Y distance) above a value:
+```
+y=731.232: "Check Date" at x=382.68    "Voucher Number" at x=518.4
+y=719.280: "March 21" at x=382.68      "91786" at x=563.184
+```
+Both headers have Y-distance=11.952, but:
+- "Check Date": X-distance=|563.184-382.68|=180.504
+- "Voucher Number": X-distance=|563.184-518.4|=44.784 ✓ (closer)
+→ "91786" gets label "Voucher Number", not "Check Date"
+
+#### `getFieldLabelAbove(items, targetIndex): string | undefined`
+
+For finding **arbitrary text labels** positioned above values, not limited to known column headers. Used when `getColumnHeaderFromCoordinates()` doesn't find a suitable header.
+
+**Process:**
+- Searches for items **above** the target (higher Y, within 20 pixels)
+- Must be within **60 pixels X-distance** of the target
+- Returns the closest text label (must pass `isFieldLabel()` check)
+- Handles cases where labels are positioned directly above their values but aren't part of a table structure
+
+**Example - Voucher Number in check header:**
+```
+y=731.232: "Voucher Number" at x=518.4  (label above)
+y=719.280: "91786" at x=563.184         (value below)
+```
+→ `getFieldLabelAbove()` finds "Voucher Number" for value "91786"
+
+**Why this is needed:**
+Some PII values (like Voucher Number) appear multiple times in the PDF with the same label positioned above them, but not within a table structure. Without this function, only `getRowLabelFromCoordinates()` would be tried, which would fail to find the label since there's no row context.
 
 **Example from Row 126 (Direct Deposits table starts at column F):**
 - Value cell: Column K `"4,980.96"`
