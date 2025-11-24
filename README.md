@@ -52,6 +52,56 @@
     --output:file fixtures/paystub_20250815_no_binary.json
   ```
 
+## Test Fixture Generation
+
+Generate complete test fixtures (raw PDF JSON, table text, and PII-scrubbed versions) in one command:
+
+```bash
+npm run dev -- --file "data/paystubs/20250815 - Classy - Pay Statement - 20250727 - 20250809.PDF" \
+  --test:fixtures:generate \
+  --test:fixtures:scrub_pii_source "data/paystubs/pii-removal.xlsx"
+```
+
+This will:
+1. Extract raw PDF data to `fixtures/paystub_YYYYMMDD.json` (check date determines filename)
+2. Generate table text to `fixtures/paystub_YYYYMMDD_tables.txt`
+3. Scrub PII from both files using the provided Excel mapping
+4. Auto-generate `fixtures/paystub_YYYYMMDD.simplified.json`
+
+**Equivalent individual steps:**
+```bash
+# Step 1: Extract raw PDF JSON
+npm run dev -- --file "data/paystubs/20250815 - Classy - Pay Statement - 20250727 - 20250809.PDF" \
+  --output:raw_pdf --output:file "fixtures/paystub_20250815.json"
+
+# Step 2: Generate table text from JSON
+npm run dev -- --input:raw_pdf "fixtures/paystub_20250815.json" \
+  --output:unprocessed_table_text --output:file "fixtures/paystub_20250815_tables.txt"
+
+# Step 3: Scrub PII from JSON
+npm run dev -- --test:fixtures:scrub_pii \
+  --test:fixtures:scrub_pii_source "data/paystubs/pii-removal.xlsx" \
+  --test:fixtures:scrub_pii_paystub "20250815 - Classy - Pay Statement - 20250727 - 20250809.PDF" \
+  --test:fixtures:scrub_pii_target "fixtures/paystub_20250815.json"
+
+# Step 4: Scrub PII from table text
+npm run dev -- --test:fixtures:scrub_pii \
+  --test:fixtures:scrub_pii_source "data/paystubs/pii-removal.xlsx" \
+  --test:fixtures:scrub_pii_paystub "20250815 - Classy - Pay Statement - 20250727 - 20250809.PDF" \
+  --test:fixtures:scrub_pii_target "fixtures/paystub_20250815_tables.txt"
+```
+
+**Output consistency guarantee:** Both the all-in-one `--test:fixtures:generate` command and the individual steps use the same underlying `processRawPdfPages()` function, ensuring identical table text output.
+
+**PII Mapping Excel Format:**
+The Excel file should have this structure:
+- **Columns A-M**: Source data (original values from PDF)
+- **Columns N-Z**: Scrubbed data (replacement values)
+- Each paystub section starts with a "Paystub File" header row
+- System automatically detects field labels and table contexts for context-aware replacement
+
+See `PII_SCRUBBING_GUIDE.md` for complete Excel format specification and examples.
+
 ## CLI usage note
 
 - `--directory` is optional when `--file` includes a resolvable path (absolute or relative to the current working directory). For batch processing (multiple files and patterns), provide `--directory`.

@@ -27,16 +27,6 @@
     "outline": null,
     "pages": []
   },
-  "text": {
-    "pages": [
-      {
-        "text": "Direct Deposits Type Account Amount\nBANK OF\nAMERICA,\nN.A\nC ***4567 9,560.00\nTotal Direct Deposits 9,560.00\nNon Negotiable - This is not a check - Non Negotiable\n11111 HQ1 3333333 44444 55555 11111\nJohn Doe\n222 2nd Ave\nPeoria, IL 22222\nDirect Deposit Voucher\nDirect Deposit Advice\nCheck Date Voucher Number\nMarch 21, 2025 123\nNoName Inc.\n123 Main Street\nPO BOX 123321\nPeoria, IL 55555\nNon Negotiable - This is not a check - Non Negotiable\nNoName Inc.\nJohn Doe Earnings Statement\nVoucher Number 123\nNet Pay 9,560.00\nTotal Hours Worked 80.00\nEmployee ID 500 Fed Taxable Income 10,650.00 Check Date March 21, 2025\nLocation HQ1 Fed Filing Status S+ $120 Period Beginning March 1, 2025\nSalary $8,000.00 State Filing Status S-0 Period Ending March 14, 2025\nTaxes Amount YTD\nCA 210.00 630.00\nCASDI-E 220.00 660.00\nFITW 230.00 690.00\nMED 240.00 720.00\nSS 250.00 750.00\nTaxes 1,150.00 3,450.00\nEarnings Rate Hours Amount YTD\nER Cost of 0.00 510.00 1,530.00\nER Cost of 0.00 520.00 1,560.00\nER Cost of 0.00 530.00 1,590.00\nER Cost of 0.00 540.00 1,620.00\nER Cost of 0.00 550.00 1,650.00\nGROUP TE 0.00 120.00 360.00\nHoliday Me 570.00\nREGULAR 100.0000 80.00 8,000.00 24,000.00\nSICK 580.00\nGross Earnings 80.00 11,210.00 34,780.00\nDeductions Amount YTD\nDENTAL INS 110.00 330.00\nGROUP TERM LIFE CALCULA 120.00 360.00\nMEDICAL INS 130.00 390.00\nVol Employee Life 140.00 420.00\nDeductions 500.00 1,500.00\nDirect Deposits Type Account Amount\nBANK OF AMERICA, N.A. C ***4567 9,560.00\nTotal Direct Deposits 9,560.00\nTime Off\nAvailable\nto Use\nPlan Year\nUsed\nCOVID\nTime Off\n40.00 0.00\nJury Duty 24.00 0.00\nSICK 76.00 44.00\nUS\nExempt Ti\n-88.00 88.00\nOther 24.00 0.00\nNoName Inc. | 123 Main Street PO BOX 123321 Peoria, IL 55555 | (555) 555-5555 | FEIN: 66-6666666 | CA: 777-7777-7",
-        "num": 1
-      }
-    ],
-    "text": "Direct Deposits Type Account Amount\nBANK OF\nAMERICA,\nN.A\nC ***4567 9,560.00\nTotal Direct Deposits 9,560.00\nNon Negotiable - This is not a check - Non Negotiable\n11111 HQ1 3333333 44444 55555 11111\nJohn Doe\n222 2nd Ave\nPeoria, IL 22222\nDirect Deposit Voucher\nDirect Deposit Advice\nCheck Date Voucher Number\nMarch 21, 2025 123\nNoName Inc.\n123 Main Street\nPO BOX 123321\nPeoria, IL 55555\nNon Negotiable - This is not a check - Non Negotiable\nNoName Inc.\nJohn Doe Earnings Statement\nVoucher Number 123\nNet Pay 9,560.00\nTotal Hours Worked 80.00\nEmployee ID 500 Fed Taxable Income 10,650.00 Check Date March 21, 2025\nLocation HQ1 Fed Filing Status S+ $120 Period Beginning March 1, 2025\nSalary $8,000.00 State Filing Status S-0 Period Ending March 14, 2025\nTaxes Amount YTD\nCA 210.00 630.00\nCASDI-E 220.00 660.00\nFITW 230.00 690.00\nMED 240.00 720.00\nSS 250.00 750.00\nTaxes 1,150.00 3,450.00\nEarnings Rate Hours Amount YTD\nER Cost of 0.00 510.00 1,530.00\nER Cost of 0.00 520.00 1,560.00\nER Cost of 0.00 530.00 1,590.00\nER Cost of 0.00 540.00 1,620.00\nER Cost of 0.00 550.00 1,650.00\nGROUP TE 0.00 120.00 360.00\nHoliday Me 570.00\nREGULAR 100.0000 80.00 8,000.00 24,000.00\nSICK 580.00\nGross Earnings 80.00 11,210.00 34,780.00\nDeductions Amount YTD\nDENTAL INS 110.00 330.00\nGROUP TERM LIFE CALCULA 120.00 360.00\nMEDICAL INS 130.00 390.00\nVol Employee Life 140.00 420.00\nDeductions 500.00 1,500.00\nDirect Deposits Type Account Amount\nBANK OF AMERICA, N.A. C ***4567 9,560.00\nTotal Direct Deposits 9,560.00\nTime Off\nAvailable\nto Use\nPlan Year\nUsed\nCOVID\nTime Off\n40.00 0.00\nJury Duty 24.00 0.00\nSICK 70.00 40.00\nUS\nExempt Ti\n-88.00 88.00\nOther 36.00 0.00\nNoName Inc. | 123 Main Street PO BOX 123321 Peoria, IL 55555 | (555) 555-5555 | FEIN: 66-6666666 | CA: 777-7777-7\n\n-- 1 of 1 --\n\n",
-    "total": 1
-  },
   "pagesDetailed": [
     {
       "number": 1,
@@ -352,7 +342,7 @@
           "isBold": false
         },
         {
-          "str": "3333333 44444 55555",
+          "str": "500 123 55555",
           "x": 178.47577800000008,
           "y": 645.84,
           "fontName": "g_d0_f1",

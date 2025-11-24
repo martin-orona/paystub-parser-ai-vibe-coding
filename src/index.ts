@@ -36,6 +36,7 @@ interface CliArgs {
     testFixturesScrubPiiPaystub?: string; // --test:fixtures:scrub_pii_paystub <name>
     testFixturesScrubPiiTarget?: string[]; // --test:fixtures:scrub_pii_target <files...>
     testFixturesSimplifyJson?: string[]; // --test:fixtures:simplify_json <files...>
+    testFixturesGenerate?: boolean; // --test:fixtures:generate
 }
 
 interface PiiScrubbingMapping {
@@ -51,6 +52,372 @@ interface PiiScrubbingData {
 }
 
 /**
+ * Determines if a value is a field label/header rather than actual data
+ * 
+ * Field labels are non-numeric text values that describe what a data field contains.
+ * This function filters out values that are clearly data (numbers, dates, account numbers)
+ * to prevent them from being incorrectly treated as field labels.
+ * 
+ * Excluded patterns (returns false - these are DATA, not labels):
+ * - Pure numbers: "123", "123.45", "1,234.56", "9,560.00"
+ * - Currency: "$123.45", "-$45.00"
+ * - Percentages: "12.5%", "100%"
+ * - Dates: "01/15/2025", "12/31/2024"
+ * - Masked account numbers: "***6457", "*** 6457"
+ * 
+ * Included patterns (returns true - these are LABELS):
+ * - Text with letters: "Net Pay", "Total Direct Deposits", "Federal Tax"
+ * - Mixed alphanumeric: "401(k)", "W-2"
+ * 
+ * @param value - The trimmed string value to check
+ * @returns true if value is a field label, false if it's data
+ */
+function isFieldLabel(value: string): boolean {
+    if (!value) return false;
+
+    // Exclude numeric formats (currency, percentages, formatted numbers)
+    if (value.match(/^[\d,.$%-]+$/)) return false;
+
+    // Exclude dates in numeric format (MM/DD/YYYY or similar)
+    if (value.match(/^\d+\/\d+\/\d+$/)) return false;
+
+    // Exclude dates in text format (e.g., "March 21, 2025", "August 15, 2025")
+    // Pattern: Month name (full or abbreviated) + day + year
+    if (value.match(/^(January|February|March|April|May|June|July|August|September|October|November|December|Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\s+\d{1,2},?\s+\d{4}$/i)) return false;
+
+    // Exclude masked account numbers (asterisks followed by digits)
+    if (value.match(/^\*+\s*\d+$/)) return false;
+
+    // Everything else that contains some text is likely a field label
+    return true;
+}
+
+interface TableBoundary {
+    name: string;           // Table name (DirectDeposits, Earnings, etc)
+    minY: number;          // Top Y coordinate of table
+    maxY: number;          // Bottom Y coordinate of table
+    columns: ColumnRange[]; // Column X ranges within this table
+}
+
+interface ColumnRange {
+    minX: number;
+    maxX: number;
+}
+
+/**
+ * Finds the column header above an item by looking for field labels with similar X coordinate and higher Y
+ * 
+ * This handles layouts where headers are side-by-side horizontally above their values:
+ * ```
+ * Check Date          Voucher Number
+ * March 21, 2025      91786
+ * ```
+ * 
+ * For "91786" at (x=563, y=719), this finds "Voucher Number" at (x=518, y=731)
+ * because they have similar X coordinates and Voucher Number has a higher Y (above in PDF coordinates).
+ * 
+ * @param items - Array of items with str, x, y properties
+ * @param targetIndex - Index of the item we're finding the column header for
+ * @returns The column header text, or undefined if not found
+ */
+function getColumnHeaderFromCoordinates(items: any[], targetIndex: number): string | undefined {
+    const targetItem = items[targetIndex];
+    if (!targetItem || typeof targetItem.y !== 'number' || typeof targetItem.x !== 'number') {
+        return undefined;
+    }
+
+    const targetX = targetItem.x;
+    const targetY = targetItem.y;
+
+    // Look for items ABOVE (higher Y in PDF coordinates) with similar X coordinate
+    // that are field labels
+    const X_TOLERANCE = 50; // Items within 50 pixels horizontally are considered same column
+    const Y_SEARCH_RANGE = 50; // Look up to 50 pixels above for headers
+
+    let bestMatch: { item: any; yDistance: number } | undefined;
+
+    for (let i = 0; i < items.length; i++) {
+        const item = items[i];
+        if (item && typeof item.str === 'string' && typeof item.x === 'number' && typeof item.y === 'number') {
+            const str = item.str.trim();
+
+            // Check if this item is above the target and in the same column
+            const xDiff = Math.abs(item.x - targetX);
+            const yDiff = item.y - targetY; // Positive if item is above target
+
+            if (xDiff <= X_TOLERANCE && yDiff > 0 && yDiff <= Y_SEARCH_RANGE && isFieldLabel(str)) {
+                // Found a potential column header
+                if (!bestMatch || yDiff < bestMatch.yDistance) {
+                    // Prefer the closest header
+                    bestMatch = { item, yDistance: yDiff };
+                }
+            }
+        }
+    }
+
+    return bestMatch ? bestMatch.item.str.trim() : undefined;
+}
+
+/**
+ * Determines the row label for an item based on table and column coordinates
+ * 
+ * In paystub tables, rows can have multiple text values across columns.
+ * The row label should be the text from the LEFTMOST column of that specific table.
+ * 
+ * Challenges:
+ * - Multiple side-by-side tables (e.g., Direct Deposits on right, other data on left)
+ * - Need to identify which table the item belongs to based on Y coordinate
+ * - Need to find leftmost column of THAT table, not globally leftmost
+ * 
+ * Process:
+ * 1. Build table boundaries from header items (Y ranges for each table)
+ * 2. Build column ranges within each table (X ranges grouped by proximity)
+ * 3. For target item: find its table by Y coordinate
+ * 4. Find all items in same row (similar Y) in that table
+ * 5. Return text from leftmost column of that table
+ * 
+ * @param items - Array of items with str, x, y properties
+ * @param targetIndex - Index of the item we're finding the row label for
+ * @returns The row label (leftmost text in the row), or undefined if not found
+ */
+function getRowLabelFromCoordinates(items: any[], targetIndex: number): string | undefined {
+    const targetItem = items[targetIndex];
+    if (!targetItem || typeof targetItem.y !== 'number') {
+        return undefined;
+    }
+
+    const targetY = targetItem.y;
+    const targetX = typeof targetItem.x === 'number' ? targetItem.x : undefined;
+
+    // Step 1: Build table boundaries by detecting table headers
+    const tables: TableBoundary[] = [];
+    let currentTable: TableBoundary | null = null;
+
+    for (let i = 0; i < items.length; i++) {
+        const item = items[i];
+        if (item && typeof item.str === 'string' && typeof item.y === 'number') {
+            const str = item.str.trim();
+
+            // Detect section headers that terminate the current table
+            if (str === 'Earnings Statement' || str === 'Check Date' || str === 'Pay Period') {
+                // End current table - these are non-table sections
+                currentTable = null;
+            }
+            // Detect table headers
+            else if (str === 'Direct Deposits' || str === 'Bank Name' || str === 'Direct Deposit Voucher') {
+                currentTable = { name: 'DirectDeposits', minY: item.y, maxY: item.y, columns: [] };
+                tables.push(currentTable);
+            } else if (str === 'Earnings' || str === 'Rate' || str === 'Hours') {
+                currentTable = { name: 'Earnings', minY: item.y, maxY: item.y, columns: [] };
+                tables.push(currentTable);
+            } else if (str === 'Deductions') {
+                currentTable = { name: 'Deductions', minY: item.y, maxY: item.y, columns: [] };
+                tables.push(currentTable);
+            } else if (str === 'Taxes') {
+                currentTable = { name: 'Taxes', minY: item.y, maxY: item.y, columns: [] };
+                tables.push(currentTable);
+            } else if (str === 'Time Off' || str.includes('Available') || str.includes('Plan Year')) {
+                currentTable = { name: 'TimeOff', minY: item.y, maxY: item.y, columns: [] };
+                tables.push(currentTable);
+            }
+
+            // Extend current table's Y range, but not across large gaps (>50 pixels)
+            // Large gaps indicate different sections (e.g., footer text)
+            if (currentTable) {
+                const gapFromMin = currentTable.minY - item.y;
+                const gapFromMax = item.y - currentTable.maxY;
+
+                // Only extend if the gap is reasonable (<50 pixels)
+                if (item.y < currentTable.minY && gapFromMin < 50) {
+                    currentTable.minY = item.y;
+                } else if (item.y > currentTable.maxY && gapFromMax < 50) {
+                    currentTable.maxY = item.y;
+                }
+            }
+        }
+    }
+
+    // Step 2: Find which table the target item belongs to
+    // Use the most specific (smallest range) matching table to handle overlaps
+    let targetTable: TableBoundary | undefined;
+    let smallestRange = Infinity;
+
+    for (const table of tables) {
+        if (targetY >= table.minY && targetY <= table.maxY) {
+            const range = table.maxY - table.minY;
+            if (range < smallestRange) {
+                smallestRange = range;
+                targetTable = table;
+            }
+        }
+    }
+
+    // Step 3: Find all items in the same row (similar Y)
+    // For tables: filter to items within table boundaries
+    // For non-tables (Earnings Statement): use all items at this Y coordinate
+    let rowItems: any[];
+
+    if (targetTable) {
+        // Step 3a: Build columns for this table by analyzing X coordinates
+        const tableItems = items.filter(item =>
+            item &&
+            typeof item.y === 'number' &&
+            item.y >= targetTable.minY &&
+            item.y <= targetTable.maxY &&
+            typeof item.str === 'string' &&
+            item.str.trim() !== ''
+        );
+
+        const xCoordinates = new Set<number>();
+        for (const item of tableItems) {
+            if (typeof item.x === 'number') {
+                xCoordinates.add(Math.round(item.x));
+            }
+        }
+
+        const sortedXs = Array.from(xCoordinates).sort((a, b) => a - b);
+
+        // Group nearby X coordinates into columns (within 20 pixels)
+        const columns: ColumnRange[] = [];
+        for (const x of sortedXs) {
+            const lastCol = columns[columns.length - 1];
+            if (lastCol && x - lastCol.maxX < 20) {
+                // Extend existing column
+                lastCol.maxX = x;
+            } else {
+                // New column
+                columns.push({ minX: x, maxX: x });
+            }
+        }
+
+        targetTable.columns = columns;
+
+        // Step 4: Find all items in the same row (similar Y) within this table
+        rowItems = tableItems.filter(item =>
+            Math.abs(item.y - targetY) < 2 && // Same row (within 2 pixels)
+            typeof item.x === 'number' &&
+            isFieldLabel(item.str.trim())
+        );
+    } else {
+        // No table detected - find all field labels in the same row across entire document
+        // This handles Earnings Statement and other non-table sections
+        rowItems = items.filter(item =>
+            item &&
+            typeof item.y === 'number' &&
+            Math.abs(item.y - targetY) < 2 && // Same row (within 2 pixels)
+            typeof item.x === 'number' &&
+            typeof item.str === 'string' &&
+            isFieldLabel(item.str.trim())
+        );
+    }
+
+    if (rowItems.length === 0) {
+        return undefined;
+    }
+
+    // Step 5: Determine row label based on table structure
+    // 
+    // Two scenarios:
+    // A. Standard table structure - Use FIRST COLUMN ONLY as row label
+    //    Direct Deposits table row:
+    //      Column 1 (x~322): "BANK OF AMERICA, N.A." (row label)
+    //      Column 2 (x~379): "C" (account type - NOT a row label)
+    //      Column 3 (x~464): "***6457" (account number)
+    //      Column 4 (x~554): "4,980.96" (amount)
+    //    → All values in this row get label "BANK OF AMERICA, N.A." from first column
+    //
+    // B. Horizontal label-value pairs (no table columns identified)
+    //    Earnings Statement row:
+    //      "Employee ID" "500" "Voucher Number" "91786"
+    //    → Each value gets its nearest left label
+
+    if (!targetX) {
+        // No X coordinate for target - fall back to leftmost label
+        rowItems.sort((a, b) => {
+            const xDiff = a.x - b.x;
+            if (xDiff !== 0) return xDiff;
+            return Math.abs(a.y - targetY) - Math.abs(b.y - targetY);
+        });
+        return rowItems[0].str.trim();
+    }
+
+    // Check if we have identified table columns (multi-column table structure)
+    if (targetTable && targetTable.columns && targetTable.columns.length > 1) {
+        // Determine the table's horizontal X range
+        const tableMinX = targetTable.columns[0].minX;
+        const tableMaxX = targetTable.columns[targetTable.columns.length - 1].maxX;
+
+        // Process:
+        // 1. Determine which sub-table the target belongs to by finding nearby labels
+        // 2. Use the leftmost label within that sub-table's horizontal range
+        //
+        // Handle side-by-side sub-tables: When multiple label columns exist in the same row
+        // (e.g., "ER Cost of" at x=30 and "Vol Employee Life" at x=316),
+        // determine which sub-table the target belongs to based on proximity
+
+        if (targetX) {
+            // Find the nearest label to the left of the target
+            const labelsToLeft = rowItems.filter(item => item.x < targetX);
+
+            if (labelsToLeft.length > 0) {
+                // Sort by distance (closest first)
+                labelsToLeft.sort((a, b) => (targetX - a.x) - (targetX - b.x));
+                const nearestLabel = labelsToLeft[0];
+
+                // Now find all labels in the same sub-table as the nearest label
+                // by looking for labels with similar X coordinates (within 100 pixels)
+                const subTableLabels = rowItems.filter(item =>
+                    Math.abs(item.x - nearestLabel.x) < 100
+                );
+
+                if (subTableLabels.length > 0) {
+                    // Sort by X (leftmost first), then by Y distance (closest to target row)
+                    // The Y-distance tiebreaker handles overlapping text where one label obscures another
+                    subTableLabels.sort((a, b) => {
+                        const xDiff = a.x - b.x;
+                        if (Math.abs(xDiff) > 1) return xDiff; // Different X columns
+                        return Math.abs(a.y - targetY) - Math.abs(b.y - targetY); // Same X, prefer closest Y
+                    });
+                    return subTableLabels[0].str.trim();
+                }
+
+                return nearestLabel.str.trim();
+            }
+        }
+
+        // Fallback: no targetX or no labels to left - use globally leftmost within table
+        if (rowItems.length > 0) {
+            rowItems.sort((a, b) => a.x - b.x);
+            return rowItems[0].str.trim();
+        }
+    }
+
+    // Scenario B: Horizontal label-value pairs (no clear column structure)
+    // Use nearest label to the left
+
+    // First, check if the target item itself is a field label
+    // If so, don't look for labels to the left - this IS the label
+    if (targetItem && typeof targetItem.str === 'string' && isFieldLabel(targetItem.str.trim())) {
+        return undefined;
+    }
+
+    const labelsToLeft = rowItems.filter(item => item.x < targetX);
+
+    if (labelsToLeft.length === 0) {
+        // No labels to the left
+        return undefined;
+    }
+
+    // Sort by distance from target (closest first), then by X (rightmost if equal distance)
+    labelsToLeft.sort((a, b) => {
+        const distA = targetX - a.x;
+        const distB = targetX - b.x;
+        if (Math.abs(distA - distB) > 1) return distA - distB; // Prefer closer label
+        return b.x - a.x; // If equally distant, prefer rightmost (closer to target)
+    });
+
+    return labelsToLeft[0].str.trim();
+}/**
  * Parse Excel file containing PII scrubbing data
  * @param filePath Path to the Excel file
  * @param paystubName Name of the paystub to extract mappings for
@@ -268,31 +635,59 @@ async function parsePiiScrubbingExcel(filePath: string, paystubName: string): Pr
 
                 // If values are different, this is a PII mapping
                 if (sourceValue !== scrubbedValue) {
-                    // Look for a field label adjacent to this specific value (check columns to the left)
+                    // Look for a field label for this specific value
                     // This handles two table formats:
                     // 1. Earnings Statement: label-value pairs (label immediately left of value)
                     //    Row 140: Col J="Net Pay", Col K="4,980.96" -> label="Net Pay"
-                    // 2. Other tables: label in first column, values in subsequent columns
-                    //    Row 126: Col G="BANK OF AMERICA", Col K="4,980.96" -> label="C" (Type column)
-                    // The offset search (1-3 columns left) finds the nearest text label
+                    // 2. Table rows: label in first column of that specific table, values in subsequent columns
+                    //    Row 126: Col F="Total Direct Deposits", Col K="4,980.96" -> label="Total Direct Deposits"
+                    //    NOT "C" which is just the account type column value
+                    // Tables can be side-by-side, so we need to find the first column of THIS table
                     let cellFieldLabel = rowFieldLabel;
-                    for (let labelOffset = 1; labelOffset <= 3; labelOffset++) {
-                        const labelCol = col - labelOffset;
-                        if (labelCol >= 0) {
-                            const adjacentCell = worksheet[XLSX.utils.encode_cell({ r: row, c: labelCol })];
+
+                    // Get the table context for this column
+                    const cellTableContext = persistentColumnTableMap.get(col) || currentExcelTableContext || '';
+
+                    // PRIORITY 1: Check first column of THIS table for row label
+                    // Find the leftmost column that belongs to the same table as the current column
+                    if (cellTableContext) {
+                        let firstColOfTable = col;
+                        for (let searchCol = col - 1; searchCol >= 0; searchCol--) {
+                            if (persistentColumnTableMap.get(searchCol) === cellTableContext) {
+                                firstColOfTable = searchCol;
+                            } else {
+                                break; // Hit a different table or empty space
+                            }
+                        }
+
+                        // Check the first column of this table for a row label
+                        const firstColCell = worksheet[XLSX.utils.encode_cell({ r: row, c: firstColOfTable })];
+                        if (firstColCell && firstColCell.v && typeof firstColCell.v === 'string') {
+                            const firstColValue = String(firstColCell.v).trim();
+                            // If first column contains meaningful text, use it as the field label
+                            if (isFieldLabel(firstColValue)) {
+                                cellFieldLabel = firstColValue;
+                            }
+                        }
+                    }
+
+                    // PRIORITY 2: If first column of table is empty/numeric, look for label immediately adjacent (1 column left)
+                    // This handles label-value pairs like "Net Pay" followed by the value
+                    if (!cellFieldLabel || cellFieldLabel === rowFieldLabel) {
+                        const adjacentCol = col - 1;
+                        if (adjacentCol >= 0) {
+                            const adjacentCell = worksheet[XLSX.utils.encode_cell({ r: row, c: adjacentCol })];
                             if (adjacentCell && adjacentCell.v && typeof adjacentCell.v === 'string') {
                                 const adjacentValue = String(adjacentCell.v).trim();
                                 // If adjacent cell contains text (not just numbers), use it as the field label
-                                if (/[a-zA-Z]/.test(adjacentValue) && !adjacentValue.match(/^\d+(\.\d+)?$/)) {
+                                if (isFieldLabel(adjacentValue)) {
                                     cellFieldLabel = adjacentValue;
-                                    break;
                                 }
                             }
                         }
                     }
 
-                    // Get the table context for this specific column from the persistent map
-                    const cellTableContext = persistentColumnTableMap.get(col) || currentExcelTableContext || '';
+                    // Note: cellTableContext is already declared above when finding the first column of the table
 
                     // Warn if there are multiple consecutive spaces (potential mismatch issue)
                     if (/\s{2,}/.test(sourceValue) || /\s{2,}/.test(scrubbedValue)) {
@@ -325,12 +720,23 @@ async function parsePiiScrubbingExcel(filePath: string, paystubName: string): Pr
                     const sourceNum = parseFloat(sourceValue);
                     const scrubbedNum = parseFloat(scrubbedValue);
                     if (!isNaN(sourceNum) && !isNaN(scrubbedNum)) {
-                        // Add comma-formatted version for numbers >= 1000
-                        if (Math.abs(sourceNum) >= 1000 || Math.abs(scrubbedNum) >= 1000) {
-                            const sourceCommad = formatNumberWithCommas(sourceNum);
-                            const scrubbedCommad = formatNumberWithCommas(scrubbedNum);
-                            if (sourceCommad !== sourceValue) {
-                                addMapping(sourceCommad, scrubbedCommad, cellFieldLabel, cellTableContext);
+                        // Always add properly formatted decimal version (with .00 if needed)
+                        // This handles cases like "116.6" => "240.00" where PDF has "116.60" but Excel has "116.6"
+                        const sourceFormatted = formatNumberWithCommas(sourceNum);
+                        const scrubbedFormatted = formatNumberWithCommas(scrubbedNum);
+                        if (sourceFormatted !== sourceValue || scrubbedFormatted !== scrubbedValue) {
+                            // Only add formatted mapping if an exact match doesn't already exist
+                            // This prevents "117.9" formatted to "117.90" => "1,680.00" from conflicting
+                            // with an explicit Excel cell "117.90" => "1.00"
+                            const formattedKey = `${sourceFormatted}::.*::${cellFieldLabel || ''}::${cellTableContext || ''}`;
+                            const exactMatchExists = Array.from(seenMappings).some(key => {
+                                const parts = key.split('::');
+                                return parts[0] === sourceFormatted &&
+                                    parts[2] === (cellFieldLabel || '') &&
+                                    parts[3] === (cellTableContext || '');
+                            });
+                            if (!exactMatchExists) {
+                                addMapping(sourceFormatted, scrubbedFormatted, cellFieldLabel, cellTableContext);
                             }
                         }
 
@@ -488,6 +894,292 @@ function simplifyJsonObject(obj: any, propertiesToRemove: string[]): number {
     }
 
     return removedCount;
+}
+
+/**
+ * Extract raw PDF data including pagesDetailed structure
+ * Shared implementation to ensure consistent output across all code paths
+ */
+async function extractRawPdfData(buffer: Buffer, includeBinary: boolean = false): Promise<any> {
+    // eslint-disable-next-line @typescript-eslint/no-var-requires
+    const pdfMod: any = require('pdf-parse');
+
+    // Configure pdf.js standard fonts
+    let standardFontDataUrl = '';
+    try {
+        const pkgPath = require.resolve('pdfjs-dist/package.json');
+        const dir = join(dirname(pkgPath), 'standard_fonts');
+        standardFontDataUrl = dir.endsWith('/') ? dir : dir + '/';
+    } catch { }
+
+    try {
+        const modern = require('pdfjs-dist/build/pdf.js');
+        if (modern?.GlobalWorkerOptions) modern.GlobalWorkerOptions.standardFontDataUrl = standardFontDataUrl;
+    } catch { }
+    try {
+        const legacy = require('pdfjs-dist/legacy/build/pdf.js');
+        if (legacy?.GlobalWorkerOptions) legacy.GlobalWorkerOptions.standardFontDataUrl = standardFontDataUrl;
+    } catch { }
+
+    let fullObj: any;
+    const originalWarn = console.warn;
+    console.warn = (...args: unknown[]) => {
+        try {
+            const msg = args && args.length > 0 ? String(args[0]) : '';
+            if (/standardFontDataUrl|UnknownErrorException/i.test(msg)) {
+                return;
+            }
+        } catch { }
+        return (originalWarn as any)(...args);
+    };
+
+    try {
+        if (typeof pdfMod === 'function') {
+            fullObj = await pdfMod(buffer);
+            delete fullObj.text;
+            if (includeBinary) {
+                fullObj.binaryBase64 = buffer.toString('base64');
+            }
+        } else if (typeof pdfMod.default === 'function') {
+            fullObj = await pdfMod.default(buffer);
+            delete fullObj.text;
+            if (includeBinary) {
+                fullObj.binaryBase64 = buffer.toString('base64');
+            }
+        } else {
+            const Parser = pdfMod.PDFParse || pdfMod.default || pdfMod.parser || pdfMod.Parser;
+            if (!Parser) throw new Error('pdf-parse parser class not found');
+            const parser = new Parser(new Uint8Array(buffer), { standardFontDataUrl });
+            const doc = await parser.load();
+            let text = '';
+            try { text = await parser.getText(); } catch { }
+            let info: any = {};
+            try { info = await parser.getInfo(); } catch { }
+            const numpages = (doc as any).numPages ?? info?.numpages ?? undefined;
+            const pagesDetailed: Array<any> = [];
+
+            const detectHorizontalRulesWithRanges = (operatorList: any): Array<{ y: number; x1: number; x2: number }> => {
+                const rules: Array<{ y: number; x1: number; x2: number }> = [];
+                const ops = operatorList.fnArray;
+                const args = operatorList.argsArray;
+                let prevX: number | null = null;
+                let prevY: number | null = null;
+                for (let i = 0; i < ops.length; i++) {
+                    const opArgs = args[i] || [];
+                    if (opArgs.length === 4) {
+                        const [x, y, w, h] = opArgs;
+                        if ([x, y, w, h].every((v: any) => typeof v === 'number')) {
+                            if (Math.abs(h) < 5 && Math.abs(w) > 50) {
+                                const x1 = Math.min(x, x + w);
+                                const x2 = Math.max(x, x + w);
+                                rules.push({ y, x1, x2 });
+                            }
+                        }
+                    }
+                    if (opArgs.length === 2 && typeof opArgs[0] === 'number' && typeof opArgs[1] === 'number') {
+                        const x2 = opArgs[0];
+                        const y2 = opArgs[1];
+                        if (prevX !== null && prevY !== null) {
+                            if (Math.abs(y2 - prevY) < 1 && Math.abs(x2 - prevX) > 50) {
+                                const x1 = Math.min(prevX, x2);
+                                const xMax = Math.max(prevX, x2);
+                                rules.push({ y: prevY, x1, x2: xMax });
+                            }
+                        }
+                        prevX = x2;
+                        prevY = y2;
+                    }
+                }
+                rules.sort((a, b) => b.y - a.y || a.x1 - b.x1);
+                const deduped: Array<{ y: number; x1: number; x2: number }> = [];
+                for (const r of rules) {
+                    const last = deduped[deduped.length - 1];
+                    if (!last || Math.abs(last.y - r.y) > 2 || Math.abs(last.x1 - r.x1) > 2 || Math.abs(last.x2 - r.x2) > 2) {
+                        deduped.push(r);
+                    }
+                }
+                return deduped;
+            };
+
+            const numPagesInt = (doc as any).numPages || 0;
+            for (let p = 1; p <= numPagesInt; p++) {
+                const page = await doc.getPage(p);
+                const [textContent, operatorList] = await Promise.all([
+                    page.getTextContent(),
+                    page.getOperatorList(),
+                ]);
+                const viewport = page.getViewport({ scale: 1 });
+                const rules = detectHorizontalRulesWithRanges(operatorList);
+                const pageStyles = (textContent as any).styles || {};
+                const items = (textContent.items || []).map((it: any) => {
+                    const tr = it.transform || [];
+                    const style = pageStyles[it.fontName] || {};
+                    const styleFamily = style.fontFamily as string | undefined;
+                    const styleWeight = style.fontWeight as number | string | undefined;
+                    const isBold = Boolean(
+                        (styleFamily && /bold/i.test(styleFamily)) ||
+                        (typeof styleWeight === 'number' && styleWeight >= 600) ||
+                        (typeof styleWeight === 'string' && /(bold|[6-9]00)/i.test(styleWeight))
+                    );
+                    return {
+                        str: it.str,
+                        x: tr[4],
+                        y: tr[5],
+                        fontName: it.fontName,
+                        width: it.width,
+                        height: it.height,
+                        fontSize: it.height,
+                        styleFamily,
+                        isBold,
+                    };
+                });
+                pagesDetailed.push({
+                    number: p,
+                    width: viewport.width,
+                    height: viewport.height,
+                    textItems: items,
+                    horizontalRules: rules,
+                    styles: pageStyles
+                });
+            }
+            fullObj = includeBinary
+                ? { numpages, info, pagesDetailed, binaryBase64: buffer.toString('base64') }
+                : { numpages, info, pagesDetailed };
+        }
+    } finally {
+        console.warn = originalWarn;
+    }
+
+    return fullObj;
+}
+
+/**
+ * Handle test fixture generation mode
+ * Generates test fixtures from a source paystub PDF by:
+ * 1. Extracting raw PDF JSON (for PII-free testing)
+ * 2. Extracting table text
+ * 3. Scrubbing PII from generated fixtures
+ */
+async function handleTestFixtureGeneration(options: CliArgs): Promise<void> {
+    // Validate required options
+    if (!options.file || options.file.length === 0) {
+        throw new Error('--test:fixtures:generate requires --file to specify the source paystub PDF');
+    }
+    if (!options.testFixturesScrubPiiSource) {
+        throw new Error('--test:fixtures:generate requires --test:fixtures:scrub_pii_source for PII scrubbing');
+    }
+
+    if (options.verbose) {
+        console.log('\n=== Test Fixture Generation Mode ===');
+        console.log(`Source PDF: ${options.file.join(', ')}`);
+        console.log(`PII Source Excel: ${options.testFixturesScrubPiiSource}`);
+    }
+
+    // Resolve the source file path
+    let sourceFilePath = options.file[0];
+    if (!isAbsolute(sourceFilePath)) {
+        sourceFilePath = options.directory ? join(options.directory, sourceFilePath) : sourceFilePath;
+    }
+
+    // Verify file exists
+    const fileStats = await stat(sourceFilePath).catch(() => null);
+    if (!fileStats || !fileStats.isFile()) {
+        throw new Error(`Source file not found: ${sourceFilePath}`);
+    }
+
+    // Determine output directory (fixtures/ subdirectory)
+    const fixturesDir = 'fixtures';
+
+    // Step 1: Generate raw PDF JSON
+    // IMPORTANT: Extract raw PDF data FIRST before any other PDF operations
+    // to avoid pdf.js re-initialization that causes different font dictionary indices (d0 vs d1)
+    console.log(`\nExtracting raw PDF data...`);
+    const buffer = await readFile(sourceFilePath);
+    const fullObj = await extractRawPdfData(buffer, false);
+
+    // Import parser functions once for all operations
+    const { processRawPdfPages } = await import('./parser.js');
+
+    // Extract check date from the raw PDF data to determine filename
+    let checkDate = '';
+    try {
+        // Process the pagesDetailed to extract text for parsing
+        const text = processRawPdfPages(fullObj.pagesDetailed, false, options.parsingTableContentBoundaryTolerance, false);
+
+        const rulesPath = options.payDataRegexParsingRules || 'src/regex.rules.json';
+        const rules = await loadRules(rulesPath);
+        const extractedData = extractPayData(text, rules, false);
+
+        // Parse check date and format as yyyymmdd
+        if (extractedData?.check?.check_date) {
+            const date = new Date(extractedData.check.check_date);
+            const year = date.getFullYear();
+            const month = String(date.getMonth() + 1).padStart(2, '0');
+            const day = String(date.getDate()).padStart(2, '0');
+            checkDate = `${year}${month}${day}`;
+        }
+    } catch (error) {
+        console.warn(`Warning: Could not extract check date: ${(error as Error).message}`);
+        // Fallback to timestamp
+        checkDate = new Date().toISOString().split('T')[0].replace(/-/g, '');
+    }
+
+    if (!checkDate) {
+        throw new Error('Failed to determine check date for fixture file naming');
+    }
+
+    console.log(`Generating fixtures for check date: ${checkDate}`);
+
+    const rawPdfFilename = `paystub_${checkDate}.json`;
+    const rawPdfPath = join(fixturesDir, rawPdfFilename);
+
+    console.log(`\n[1/3] Writing raw PDF JSON: ${rawPdfFilename}`);
+    await writeFile(rawPdfPath, JSON.stringify(fullObj, null, 2), 'utf8');
+    console.log(`✓ Generated: ${rawPdfFilename}`);
+
+    // Step 2: Scrub PII from JSON fixture
+    console.log(`\n[2/3] Scrubbing PII from JSON`);
+
+    // Determine paystub name from the source filename
+    const sourceBasename = basename(sourceFilePath);
+
+    const piiScrubbingOptions: CliArgs = {
+        ...options,
+        testFixturesScrubPii: true,
+        testFixturesScrubPiiPaystub: sourceBasename,
+        testFixturesScrubPiiTarget: [rawPdfPath],
+        verbose: options.verbose,
+        continue: false
+    };
+
+    await handlePiiScrubbing(piiScrubbingOptions);
+
+    // Step 3: Generate table text file from scrubbed JSON
+    const tableTextFilename = `paystub_${checkDate}_tables.txt`;
+    const tableTextPath = join(fixturesDir, tableTextFilename);
+
+    console.log(`\n[3/3] Generating table text from scrubbed JSON: ${tableTextFilename}`);
+
+    // Read the scrubbed JSON to generate table text
+    const scrubbedJsonContent = await readFile(rawPdfPath, 'utf8');
+    const scrubbedObj = JSON.parse(scrubbedJsonContent);
+
+    // Use the scrubbed pagesDetailed data to generate table text
+    const tableText = processRawPdfPages(
+        scrubbedObj.pagesDetailed || scrubbedObj,
+        false, // verbose: false (matching default behavior)
+        options.parsingTableContentBoundaryTolerance,
+        false  // padColumns: false (matching --output:unprocessed_table_text without padding)
+    );
+
+    await writeFile(tableTextPath, tableText, 'utf8');
+    console.log(`✓ Generated: ${tableTextFilename}`);
+
+    console.log('\n=== Test Fixture Generation Complete ===');
+    console.log(`Generated files:`);
+    console.log(`  - ${rawPdfFilename}`);
+    console.log(`  - ${rawPdfFilename.replace('.json', '.simplified.json')} (auto-generated)`);
+    console.log(`  - ${tableTextFilename}`);
 }
 
 /**
@@ -650,8 +1342,12 @@ function scrubJsonObject(obj: any, mappings: PiiScrubbingMapping[], verbose: boo
                 if (typeof item.str === 'string') {
                     const str = item.str.trim();
 
+                    // Detect section terminators - clear table context
+                    if (str === 'Earnings Statement' || str === 'Check Date' || str === 'Pay Period') {
+                        currentTableContext = undefined;
+                    }
                     // Detect table section headers
-                    if (str === 'Time Off' || str.includes('Available') || str.includes('Plan Year')) {
+                    else if (str === 'Time Off' || str.includes('Available') || str.includes('Plan Year')) {
                         currentTableContext = 'TimeOff';
                     } else if (str === 'Earnings' || str === 'Rate' || str === 'Hours') {
                         currentTableContext = 'Earnings';
@@ -659,13 +1355,39 @@ function scrubJsonObject(obj: any, mappings: PiiScrubbingMapping[], verbose: boo
                         currentTableContext = 'Deductions';
                     } else if (str === 'Taxes') {
                         currentTableContext = 'Taxes';
+                    } else if (str === 'Direct Deposits' || str === 'Bank Name' || str === 'Direct Deposit Voucher') {
+                        currentTableContext = 'DirectDeposits';
+                    }
+                    // Clear table context if item is outside all table boundaries
+                    // This handles footer text and other non-table content
+                    else if (currentTableContext && typeof item.y === 'number') {
+                        // Check if this item's Y coordinate falls within the detected table boundary
+                        // Use the same table boundary detection logic as getRowLabelFromCoordinates
+                        const rowLabel = getRowLabelFromCoordinates(obj, i);
+                        // If no row label found, this item is not in any table
+                        if (!rowLabel) {
+                            currentTableContext = undefined;
+                            lastFieldLabel = undefined; // Clear field label too
+                        }
                     }
 
-                    // If this item is a field label (not a number), update lastFieldLabel
-                    // CRITICAL: Must exclude all numeric formats to prevent values from being treated as labels
-                    // See detailed explanation in object processing section above
-                    if (str && !str.match(/^[\d,.$%-]+$/) && !str.match(/^\d+\/\d+\/\d+$/)) {
-                        lastFieldLabel = str;
+                    // PRIORITY 1: Use row-based logic for horizontal table layouts
+                    // This handles side-by-side tables correctly by finding the leftmost column
+                    // of the SPECIFIC table this item belongs to
+                    const rowLabel = getRowLabelFromCoordinates(obj, i);
+                    if (rowLabel) {
+                        lastFieldLabel = rowLabel;
+                    }
+                    // PRIORITY 2: Check for column header above this item (for vertical label-value layouts)
+                    // This handles layouts where headers are side-by-side horizontally:
+                    //   Check Date          Voucher Number
+                    //   March 21, 2025      91786
+                    // Only use column headers when row labels aren't found (outside of tables)
+                    else {
+                        const columnHeader = getColumnHeaderFromCoordinates(obj, i);
+                        if (columnHeader) {
+                            lastFieldLabel = columnHeader;
+                        }
                     }
                 }
                 replacementCount += scrubJsonObject(item, mappings, verbose, context, lastFieldLabel, currentTableContext);
@@ -690,17 +1412,23 @@ function scrubJsonObject(obj: any, mappings: PiiScrubbingMapping[], verbose: boo
                         currentTableContext = 'Deductions';
                     } else if (trimmedValue === 'Taxes' || value.includes('\nTaxes ')) {
                         currentTableContext = 'Taxes';
+                    } else if (trimmedValue === 'Direct Deposits' || trimmedValue === 'Bank Name' || trimmedValue === 'Direct Deposit Voucher' || value.includes('\nDirect Deposits\n')) {
+                        currentTableContext = 'DirectDeposits';
                     }
 
-                    // If this is a field label (not a number), update currentFieldLabel
-                    // CRITICAL: Must exclude all numeric formats to prevent values from being treated as labels
-                    // The regex /^[\d,.$%-]+$/ matches:
-                    // - Plain numbers: "123", "123.45"
-                    // - Formatted numbers: "1,234.56", "9,560.00"
-                    // - Currency: "$123.45", "-$45.00"
-                    // - Percentages: "12.5%"
-                    // Without this, "4,980.96" would be treated as a label, breaking context matching
-                    if (!trimmedValue.match(/^[\d,.$%-]+$/) && !trimmedValue.match(/^\d+\/\d+\/\d+$/)) {
+                    // If this is a field label (not a number/date/account), update currentFieldLabel
+                    // Uses centralized isFieldLabel() to prevent values from being treated as labels
+                    // This prevents bugs where numeric values, dates, or masked account numbers
+                    // (like "4,980.96" or "***6457") are incorrectly treated as field labels
+                    //
+                    // CRITICAL: Only update if we don't already have a field label from coordinate-based detection
+                    // (passed as prevFieldLabel from parent). This prevents intermediate values like "C" from
+                    // overwriting the correct row label "BANK OF" that was determined by getRowLabelFromCoordinates().
+                    // 
+                    // However, if prevFieldLabel was also set via this simple logic (not coordinate-based),
+                    // we can update it. The key is that coordinate-detected labels from the array level
+                    // should take precedence over simple string matching within objects.
+                    if (!prevFieldLabel && isFieldLabel(trimmedValue)) {
                         currentFieldLabel = trimmedValue;
                     }
 
@@ -745,48 +1473,71 @@ function scrubJsonObject(obj: any, mappings: PiiScrubbingMapping[], verbose: boo
                             }
                         }
                     }
+                    // Three-pass replacement strategy for maximum accuracy:
+                    // 1. Field label + table context match (most specific)
+                    // 2. Field label match only (moderately specific)
+                    // 3. No field label (least specific, fallback only if no better match exists in current context)
+
+                    // Check if there are any APPLICABLE labeled mappings for this value
+                    // A mapping is applicable if it matches and isn't excluded by table context mismatch OR field label mismatch
+                    const hasApplicableLabeledMappings = mappings.some(m => {
+                        const isStrField = key === 'str';
+                        const exactValueMatch = isStrField && trimmedValue === m.sourceValue;
+                        if (isStrField && !exactValueMatch) return false;
+                        const matches = newValue.match(new RegExp(escapeRegExp(m.sourceValue), 'g'));
+                        if (!matches || !m.fieldLabel || !m.fieldLabel.trim()) return false;
+
+                        // Exclude if there's a table context mismatch
+                        if (m.excelTableContext && currentTableContext && m.excelTableContext !== currentTableContext) {
+                            return false;
+                        }
+
+                        // Exclude if there's a field label mismatch
+                        if (currentFieldLabel && m.fieldLabel.trim().toLowerCase() !== currentFieldLabel.trim().toLowerCase()) {
+                            return false;
+                        }
+
+                        return true;
+                    });
+
+                    // Pass 1: Apply mappings with exact field label + table context matches
                     for (const mapping of mappings) {
                         // Skip if this mapping was already handled specially for text blocks
                         if (speciallyHandledMappings.has(mapping)) {
                             continue;
                         }
 
+                        // For 'str' fields, only match if the entire trimmed value matches exactly
+                        // This prevents "116.6" from matching inside "116.60", which would leave a trailing "0"
+                        const isStrField = key === 'str';
+                        const exactValueMatch = isStrField && trimmedValue === mapping.sourceValue;
+
                         const regex = new RegExp(escapeRegExp(mapping.sourceValue), 'g');
                         const matches = newValue.match(regex);
+
+                        // Skip if this is a str field and doesn't match exactly
+                        if (isStrField && !exactValueMatch) {
+                            continue;
+                        }
+
                         if (matches) {
-                            let shouldReplace = true;
-                            // Only apply mapping if fieldLabel matches
-                            if (mapping.fieldLabel && mapping.fieldLabel.trim()) {
-                                // For fields that appear in multiple tables (like SICK), use Excel table context
-                                // The mapping already knows which table it came from in the Excel file
-                                if (mapping.excelTableContext && currentTableContext) {
-                                    // Only apply if Excel table context matches JSON table context
-                                    if (mapping.excelTableContext !== currentTableContext) {
-                                        shouldReplace = false;
-                                        if (verbose) {
-                                            console.log(`  [DEBUG] Skipped mapping (table mismatch): mapping.fieldLabel="${mapping.fieldLabel}" excelTable="${mapping.excelTableContext}" jsonTable="${currentTableContext}" currentFieldLabel="${currentFieldLabel}" value="${value}" mapping="${mapping.sourceValue}"=>"${mapping.scrubbedValue}"`);
-                                        }
+                            let shouldReplace = false;
+
+                            // Only apply if we have both field label AND table context match
+                            if (mapping.fieldLabel && mapping.fieldLabel.trim() && mapping.excelTableContext && currentTableContext && currentFieldLabel) {
+                                const fieldLabelMatch = mapping.fieldLabel.trim().toLowerCase() === currentFieldLabel.trim().toLowerCase();
+                                const tableContextMatch = mapping.excelTableContext === currentTableContext;
+
+                                if (fieldLabelMatch && tableContextMatch) {
+                                    shouldReplace = true;
+                                } else {
+                                    if (verbose) {
+                                        const mismatchReason = !fieldLabelMatch ? 'field label mismatch' : 'table mismatch';
+                                        console.log(`  [DEBUG] Skipped mapping (${mismatchReason}): mapping.fieldLabel="${mapping.fieldLabel}" currentFieldLabel="${currentFieldLabel}" excelTable="${mapping.excelTableContext}" jsonTable="${currentTableContext}" value="${value}" mapping="${mapping.sourceValue}"=>"${mapping.scrubbedValue}"`);
                                     }
-                                } else if (!currentFieldLabel || mapping.fieldLabel.trim().toLowerCase() !== currentFieldLabel.trim().toLowerCase()) {
-                                    // Mapping has a field label - only apply if current context matches
-                                    // EXCEPTION: For small standalone values (< 100 chars) that match exactly, apply anyway
-                                    // This handles cases like "PO BOX 121270" appearing as standalone str values
-                                    if (trimmedValue.length < 100 && trimmedValue === mapping.sourceValue) {
-                                        // Allow replacement for exact matches of short standalone values
-                                        shouldReplace = true;
-                                        if (verbose) {
-                                            console.log(`  [DEBUG] Allowing standalone exact match: mapping.fieldLabel="${mapping.fieldLabel}" currentFieldLabel="${currentFieldLabel}" value="${trimmedValue}" mapping="${mapping.sourceValue}"=>"${mapping.scrubbedValue}"`);
-                                        }
-                                    } else {
-                                        shouldReplace = false;
-                                        if (verbose) {
-                                            console.log(`  [DEBUG] Skipped mapping: mapping.fieldLabel="${mapping.fieldLabel}" currentFieldLabel="${currentFieldLabel}" tableContext="${currentTableContext || '(none)'}" value="${value}" mapping="${mapping.sourceValue}"=>"${mapping.scrubbedValue}"`);
-                                        }
-                                    }
-                                } else if (verbose) {
-                                    console.log(`  [DEBUG] Field label match: mapping.fieldLabel="${mapping.fieldLabel}" currentFieldLabel="${currentFieldLabel}" tableContext="${currentTableContext || '(none)'}" value="${value}" mapping="${mapping.sourceValue}"=>"${mapping.scrubbedValue}"`);
                                 }
                             }
+
                             if (shouldReplace) {
                                 newValue = newValue.replace(regex, mapping.scrubbedValue);
                                 replacementCount += matches.length;
@@ -795,6 +1546,133 @@ function scrubJsonObject(obj: any, mappings: PiiScrubbingMapping[], verbose: boo
                                     const excelTableInfo = mapping.excelTableContext ? ` [Excel: ${mapping.excelTableContext}]` : '';
                                     const jsonTableInfo = currentTableContext ? ` [JSON: ${currentTableContext}]` : '';
                                     console.log(`  Replaced ${matches.length}x in \"${key}\": \"${mapping.sourceValue}\" => \"${mapping.scrubbedValue}\"${labelInfo}${excelTableInfo}${jsonTableInfo}`);
+                                }
+                                break; // Found exact match, don't continue
+                            }
+                        }
+                    }
+
+                    // Pass 2: Apply mappings with field label match (no table context required)
+                    for (const mapping of mappings) {
+                        if (speciallyHandledMappings.has(mapping)) {
+                            continue;
+                        }
+
+                        const isStrField = key === 'str';
+                        const exactValueMatch = isStrField && trimmedValue === mapping.sourceValue;
+                        if (isStrField && !exactValueMatch) {
+                            continue;
+                        }
+
+                        const regex = new RegExp(escapeRegExp(mapping.sourceValue), 'g');
+                        const matches = newValue.match(regex);
+
+                        if (matches) {
+                            let shouldReplace = false;
+
+                            // Apply if field label matches (regardless of table context)
+                            if (mapping.fieldLabel && mapping.fieldLabel.trim() && currentFieldLabel &&
+                                mapping.fieldLabel.trim().toLowerCase() === currentFieldLabel.trim().toLowerCase()) {
+                                shouldReplace = true;
+                                if (verbose) {
+                                    console.log(`  [DEBUG] Field label match: mapping.fieldLabel="${mapping.fieldLabel}" currentFieldLabel="${currentFieldLabel}" tableContext="${currentTableContext || '(none)'}" value="${value}" mapping="${mapping.sourceValue}"=>"${mapping.scrubbedValue}"`);
+                                }
+                            }
+
+                            if (shouldReplace) {
+                                newValue = newValue.replace(regex, mapping.scrubbedValue);
+                                replacementCount += matches.length;
+                                if (verbose) {
+                                    const labelInfo = mapping.fieldLabel ? ` [field: ${mapping.fieldLabel}]` : '';
+                                    const excelTableInfo = mapping.excelTableContext ? ` [Excel: ${mapping.excelTableContext}]` : '';
+                                    const jsonTableInfo = currentTableContext ? ` [JSON: ${currentTableContext}]` : '';
+                                    console.log(`  Replaced ${matches.length}x in \"${key}\": \"${mapping.sourceValue}\" => \"${mapping.scrubbedValue}\"${labelInfo}${excelTableInfo}${jsonTableInfo}`);
+                                }
+                                break;
+                            }
+                        }
+                    }
+
+                    // Pass 3: Apply mappings without field labels (only if no applicable labeled mappings exist for this value)
+                    if (!hasApplicableLabeledMappings) {
+                        for (const mapping of mappings) {
+                            if (speciallyHandledMappings.has(mapping)) {
+                                continue;
+                            }
+
+                            const isStrField = key === 'str';
+                            const exactValueMatch = isStrField && trimmedValue === mapping.sourceValue;
+                            if (isStrField && !exactValueMatch) {
+                                continue;
+                            }
+
+                            const regex = new RegExp(escapeRegExp(mapping.sourceValue), 'g');
+                            const matches = newValue.match(regex);
+
+                            if (matches && (!mapping.fieldLabel || !mapping.fieldLabel.trim())) {
+                                newValue = newValue.replace(regex, mapping.scrubbedValue);
+                                replacementCount += matches.length;
+                                if (verbose) {
+                                    const excelTableInfo = mapping.excelTableContext ? ` [Excel: ${mapping.excelTableContext}]` : '';
+                                    const jsonTableInfo = currentTableContext ? ` [JSON: ${currentTableContext}]` : '';
+                                    console.log(`  Replaced ${matches.length}x in \"${key}\": \"${mapping.sourceValue}\" => \"${mapping.scrubbedValue}\"${excelTableInfo}${jsonTableInfo}`);
+                                }
+                                break;
+                            }
+                        }
+                    }
+
+                    // Pass 4: Apply standalone matches only if value wasn't already replaced
+                    // Check if the original value still exists (wasn't replaced)
+                    for (const mapping of mappings) {
+                        if (speciallyHandledMappings.has(mapping)) {
+                            continue;
+                        }
+
+                        // For 'str' fields, only match if the entire trimmed value matches exactly
+                        const isStrField = key === 'str';
+                        const exactValueMatch = isStrField && trimmedValue === mapping.sourceValue;
+
+                        // Skip if this is a str field and doesn't match exactly
+                        if (isStrField && !exactValueMatch) {
+                            continue;
+                        }
+
+                        const regex = new RegExp(escapeRegExp(mapping.sourceValue), 'g');
+                        const matches = newValue.match(regex);
+                        if (matches && mapping.fieldLabel && mapping.fieldLabel.trim()) {
+                            // Only consider standalone matches (where field label doesn't match)
+                            if (!currentFieldLabel || mapping.fieldLabel.trim().toLowerCase() !== currentFieldLabel.trim().toLowerCase()) {
+                                // CRITICAL: Don't apply standalone exception if there's a table context mismatch
+                                // This prevents GROUP TE (Earnings) from replacing values in GROUP TERM LIFE CALCULA (Deductions)
+                                if (mapping.excelTableContext && currentTableContext &&
+                                    mapping.excelTableContext !== currentTableContext) {
+                                    if (verbose) {
+                                        console.log(`  [DEBUG] Skipped standalone match (table mismatch): mapping.fieldLabel="${mapping.fieldLabel}" excelTable="${mapping.excelTableContext}" jsonTable="${currentTableContext}" currentFieldLabel="${currentFieldLabel}" value="${trimmedValue}" mapping="${mapping.sourceValue}"=>"${mapping.scrubbedValue}"`);
+                                    }
+                                    continue;
+                                }
+
+                                // EXCEPTION: For small standalone values (< 100 chars) that match exactly, apply as fallback
+                                // This handles cases like "PO BOX 121270" appearing as standalone str values
+                                // Only applies when there's no table context mismatch
+                                // CRITICAL: Exclude simple numeric values (like "24.00", "100.00") which are too ambiguous
+                                // and commonly appear in multiple contexts with different meanings
+                                const isSimpleNumeric = /^[\d,.$%-]+$/.test(trimmedValue);
+                                if (trimmedValue.length < 100 && trimmedValue === mapping.sourceValue && !isSimpleNumeric) {
+                                    newValue = newValue.replace(regex, mapping.scrubbedValue);
+                                    replacementCount += matches.length;
+                                    if (verbose) {
+                                        const labelInfo = mapping.fieldLabel ? ` [field: ${mapping.fieldLabel}]` : '';
+                                        const excelTableInfo = mapping.excelTableContext ? ` [Excel: ${mapping.excelTableContext}]` : '';
+                                        const jsonTableInfo = currentTableContext ? ` [JSON: ${currentTableContext}]` : '';
+                                        console.log(`  [DEBUG] Allowing standalone exact match: mapping.fieldLabel="${mapping.fieldLabel}" currentFieldLabel="${currentFieldLabel}" value="${trimmedValue}" mapping="${mapping.sourceValue}"=>"${mapping.scrubbedValue}"`);
+                                        console.log(`  Replaced ${matches.length}x in \"${key}\": \"${mapping.sourceValue}\" => \"${mapping.scrubbedValue}\"${labelInfo}${excelTableInfo}${jsonTableInfo}`);
+                                    }
+                                    break; // Only apply first standalone match
+                                } else if (verbose) {
+                                    const skipReason = isSimpleNumeric ? 'simple numeric value' : 'context mismatch';
+                                    console.log(`  [DEBUG] Skipped mapping (${skipReason}): mapping.fieldLabel="${mapping.fieldLabel}" currentFieldLabel="${currentFieldLabel}" tableContext="${currentTableContext || '(none)'}" value="${value}" mapping="${mapping.sourceValue}"=>"${mapping.scrubbedValue}"`);
                                 }
                             }
                         }
@@ -837,6 +1715,12 @@ export async function main(args?: string[]): Promise<void> {
         // Handle PII scrubbing mode for test fixtures
         if (options.testFixturesScrubPii) {
             await handlePiiScrubbing(options);
+            return;
+        }
+
+        // Handle test fixture generation mode
+        if (options.testFixturesGenerate) {
+            await handleTestFixtureGeneration(options);
             return;
         }
 
@@ -946,145 +1830,7 @@ export async function main(args?: string[]): Promise<void> {
                     }
                 } else if (options.outputRawPdf) {
                     const buffer = await readFile(filePath);
-                    // eslint-disable-next-line @typescript-eslint/no-var-requires
-                    const pdfMod: any = require('pdf-parse');
-                    // Ensure pdf.js has access to its bundled standard fonts in Node for all code paths
-                    let standardFontDataUrl = '';
-                    try {
-                        const pkgPath = require.resolve('pdfjs-dist/package.json');
-                        const dir = join(dirname(pkgPath), 'standard_fonts');
-                        standardFontDataUrl = dir.endsWith('/') ? dir : dir + '/';
-                    } catch { }
-                    // Try to set GlobalWorkerOptions on both modern and legacy builds
-                    try {
-                        const modern = require('pdfjs-dist/build/pdf.js');
-                        if (modern?.GlobalWorkerOptions) modern.GlobalWorkerOptions.standardFontDataUrl = standardFontDataUrl;
-                    } catch { }
-                    try {
-                        const legacy = require('pdfjs-dist/legacy/build/pdf.js');
-                        if (legacy?.GlobalWorkerOptions) legacy.GlobalWorkerOptions.standardFontDataUrl = standardFontDataUrl;
-                    } catch { }
-                    let fullObj: any;
-                    // Temporarily suppress noisy pdf.js warnings about standardFontDataUrl
-                    const originalWarn = console.warn;
-                    console.warn = (...args: unknown[]) => {
-                        try {
-                            const msg = args && args.length > 0 ? String(args[0]) : '';
-                            if (/standardFontDataUrl|UnknownErrorException/i.test(msg)) {
-                                return; // suppress
-                            }
-                        } catch { /* ignore */ }
-                        // pass through other warnings
-                        return (originalWarn as any)(...args);
-                    };
-                    try {
-                        if (typeof pdfMod === 'function') {
-                            fullObj = await pdfMod(buffer);
-                            // Remove text property entirely as it's not used
-                            delete fullObj.text;
-                            // augment with original binary
-                            fullObj.binaryBase64 = buffer.toString('base64');
-                        } else if (typeof pdfMod.default === 'function') {
-                            fullObj = await pdfMod.default(buffer);
-                            // Remove text property entirely as it's not used
-                            delete fullObj.text;
-                            fullObj.binaryBase64 = buffer.toString('base64');
-                        } else {
-                            const Parser = pdfMod.PDFParse || pdfMod.default || pdfMod.parser || pdfMod.Parser;
-                            if (!Parser) throw new Error('pdf-parse parser class not found');
-                            const parser = new Parser(new Uint8Array(buffer), { standardFontDataUrl });
-                            const doc = await parser.load();
-                            let text = '';
-                            try { text = await parser.getText(); } catch { /* ignore */ }
-                            let info: any = {};
-                            try { info = await parser.getInfo(); } catch { /* ignore */ }
-                            const numpages = (doc as any).numPages ?? info?.numpages ?? undefined;
-                            const pagesDetailed: Array<any> = [];
-                            const detectHorizontalRulesWithRangesLocal = (operatorList: any): Array<{ y: number; x1: number; x2: number }> => {
-                                const rules: Array<{ y: number; x1: number; x2: number }> = [];
-                                const ops = operatorList.fnArray;
-                                const args = operatorList.argsArray;
-                                let prevX: number | null = null;
-                                let prevY: number | null = null;
-                                for (let i = 0; i < ops.length; i++) {
-                                    const opArgs = args[i] || [];
-                                    if (opArgs.length === 4) {
-                                        const [x, y, w, h] = opArgs;
-                                        if ([x, y, w, h].every((v: any) => typeof v === 'number')) {
-                                            if (Math.abs(h) < 5 && Math.abs(w) > 50) {
-                                                const x1 = Math.min(x, x + w);
-                                                const x2 = Math.max(x, x + w);
-                                                rules.push({ y, x1, x2 });
-                                            }
-                                        }
-                                    }
-                                    if (opArgs.length === 2 && typeof opArgs[0] === 'number' && typeof opArgs[1] === 'number') {
-                                        const x2 = opArgs[0];
-                                        const y2 = opArgs[1];
-                                        if (prevX !== null && prevY !== null) {
-                                            if (Math.abs(y2 - prevY) < 1 && Math.abs(x2 - prevX) > 50) {
-                                                const x1 = Math.min(prevX, x2);
-                                                const xMax = Math.max(prevX, x2);
-                                                rules.push({ y: prevY, x1, x2: xMax });
-                                            }
-                                        }
-                                        prevX = x2;
-                                        prevY = y2;
-                                    }
-                                }
-                                rules.sort((a, b) => b.y - a.y || a.x1 - b.x1);
-                                const deduped: Array<{ y: number; x1: number; x2: number }> = [];
-                                for (const r of rules) {
-                                    const last = deduped[deduped.length - 1];
-                                    if (!last || Math.abs(last.y - r.y) > 2 || Math.abs(last.x1 - r.x1) > 2 || Math.abs(last.x2 - r.x2) > 2) {
-                                        deduped.push(r);
-                                    }
-                                }
-                                return deduped;
-                            };
-                            const numPagesInt = (doc as any).numPages || 0;
-                            for (let p = 1; p <= numPagesInt; p++) {
-                                const page = await doc.getPage(p);
-                                const [textContent, operatorList] = await Promise.all([
-                                    page.getTextContent(),
-                                    page.getOperatorList(),
-                                ]);
-                                const viewport = page.getViewport({ scale: 1 });
-                                const rules = detectHorizontalRulesWithRangesLocal(operatorList);
-                                const pageStyles = (textContent as any).styles || {};
-                                const items = (textContent.items || []).map((it: any) => {
-                                    const tr = it.transform || [];
-                                    const style = pageStyles[it.fontName] || {};
-                                    const styleFamily = style.fontFamily as string | undefined;
-                                    const styleWeight = style.fontWeight as number | string | undefined;
-                                    const isBold = Boolean(
-                                        (styleFamily && /bold/i.test(styleFamily)) ||
-                                        (typeof styleWeight === 'number' && styleWeight >= 600) ||
-                                        (typeof styleWeight === 'string' && /(bold|[6-9]00)/i.test(styleWeight))
-                                    );
-                                    return {
-                                        str: it.str,
-                                        x: tr[4],
-                                        y: tr[5],
-                                        fontName: it.fontName,
-                                        width: it.width,
-                                        height: it.height,
-                                        fontSize: it.height,
-                                        styleFamily,
-                                        isBold,
-                                    };
-                                });
-                                pagesDetailed.push({ number: p, width: viewport.width, height: viewport.height, textItems: items, horizontalRules: rules, styles: pageStyles });
-                            }
-                            // Conditionally include binaryBase64 based on flag
-                            // Note: text property is omitted entirely as it's not used
-                            fullObj = options.outputRawPdfIncludeBinary
-                                ? { numpages, info, pagesDetailed, binaryBase64: buffer.toString('base64') }
-                                : { numpages, info, pagesDetailed };
-                        }
-                    } finally {
-                        console.warn = originalWarn;
-                    }
+                    const fullObj = await extractRawPdfData(buffer, options.outputRawPdfIncludeBinary);
                     rawPdfObjects.push({ file: basename(filePath), data: fullObj });
                 } else {
                     // Load raw PDF text
@@ -1324,7 +2070,8 @@ function parseCommandLine(args: string[] | undefined): CliArgs {
         .option('--test:fixtures:scrub_pii_source <path>', 'Path to Excel file containing PII scrubbing data')
         .option('--test:fixtures:scrub_pii_paystub <name>', 'Name of paystub in source file to use for PII scrubbing')
         .option('--test:fixtures:scrub_pii_target <files...>', 'Test fixture file(s) to scrub (.json or .txt)')
-        .option('--test:fixtures:simplify_json <files...>', 'Simplify JSON fixture files by removing position/style properties');
+        .option('--test:fixtures:simplify_json <files...>', 'Simplify JSON fixture files by removing position/style properties')
+        .option('--test:fixtures:generate', 'Generate test fixtures from source paystub PDF (requires --file and --test:fixtures:scrub_pii_source)', false);
 
     program.parse(args || process.argv);
     const rawOpts = program.opts<Record<string, any>>();
@@ -1352,6 +2099,7 @@ function parseCommandLine(args: string[] | undefined): CliArgs {
         testFixturesScrubPiiPaystub: rawOpts['test:fixtures:scrub_pii_paystub'] ?? rawOpts.testFixturesScrubPiiPaystub ?? undefined,
         testFixturesScrubPiiTarget: rawOpts['test:fixtures:scrub_pii_target'] ?? rawOpts.testFixturesScrubPiiTarget ?? undefined,
         testFixturesSimplifyJson: rawOpts['test:fixtures:simplify_json'] ?? rawOpts.testFixturesSimplifyJson ?? undefined,
+        testFixturesGenerate: rawOpts['test:fixtures:generate'] ?? rawOpts.testFixturesGenerate ?? false,
     } as CliArgs;
 
     // If user requests include-binary for raw PDF, imply raw PDF output mode

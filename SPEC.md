@@ -63,6 +63,11 @@ Note: A fully structured typed Paystub object is not yet emitted by the CLI; `pa
 --output:excel            Output extracted pay data in Excel (.xlsx) format [optional]
 --output:console          Output to console instead of/in addition to file [optional]
 --input:raw_pdf <path>    Use previously extracted raw PDF JSON as input [optional]
+--test:fixtures:generate  Generate complete test fixtures (JSON, table text, PII-scrubbed) [optional]
+--test:fixtures:scrub_pii Scrub PII from test fixtures using Excel mapping [optional]
+--test:fixtures:scrub_pii_source <path>   Excel file with PII scrubbing mappings [required with scrub_pii or generate]
+--test:fixtures:scrub_pii_paystub <name>  Source paystub filename for PII mapping lookup [required with scrub_pii]
+--test:fixtures:scrub_pii_target <paths...> Target files to scrub (JSON or TXT) [required with scrub_pii]
 ```
 
 #### Usage Examples
@@ -104,6 +109,17 @@ paystub-parser --input:raw_pdf fixture.json --output:unprocessed_table_text --ou
 
 # Extract unformatted pay data using rules (from a fixture)
 paystub-parser --input:raw_pdf fixture.json --output:unformatted --output:console
+
+# Generate complete test fixtures with PII scrubbing (all-in-one)
+paystub-parser --file "data/paystubs/statement.pdf" \
+  --test:fixtures:generate \
+  --test:fixtures:scrub_pii_source "data/pii-mapping.xlsx"
+
+# Generate test fixtures step-by-step (equivalent to above)
+paystub-parser --file "data/paystubs/statement.pdf" --output:raw_pdf --output:file "fixtures/paystub_20250815.json"
+paystub-parser --input:raw_pdf "fixtures/paystub_20250815.json" --output:unprocessed_table_text --output:file "fixtures/paystub_20250815_tables.txt"
+paystub-parser --test:fixtures:scrub_pii --test:fixtures:scrub_pii_source "data/pii-mapping.xlsx" --test:fixtures:scrub_pii_paystub "statement.pdf" --test:fixtures:scrub_pii_target "fixtures/paystub_20250815.json"
+paystub-parser --test:fixtures:scrub_pii --test:fixtures:scrub_pii_source "data/pii-mapping.xlsx" --test:fixtures:scrub_pii_paystub "statement.pdf" --test:fixtures:scrub_pii_target "fixtures/paystub_20250815_tables.txt"
 ```
 
 #### Parameter Details
@@ -164,6 +180,47 @@ paystub-parser --input:raw_pdf fixture.json --output:unformatted --output:consol
 - Processes the structured data through the same table extraction logic as live PDFs
 - Enables testing with PII-scrubbed fixtures
 - Does not require `--directory`
+
+**`--test:fixtures:generate` (optional)**
+- All-in-one command to generate complete test fixtures with PII scrubbing
+- Requires `--file` to specify the source paystub PDF
+- Requires `--test:fixtures:scrub_pii_source` for PII mapping Excel file
+- Automatically performs three steps:
+  1. Extracts raw PDF JSON to `fixtures/paystub_YYYYMMDD.json` (check date from PDF)
+  2. Generates table text to `fixtures/paystub_YYYYMMDD_tables.txt`
+  3. Scrubs PII from both files using the Excel mapping
+- Auto-generates simplified JSON variant: `fixtures/paystub_YYYYMMDD.simplified.json`
+- Uses the same `processRawPdfPages()` function as `--input:raw_pdf` for consistent output
+- Example: `--test:fixtures:generate --file "statement.pdf" --test:fixtures:scrub_pii_source "pii-map.xlsx"`
+
+**`--test:fixtures:scrub_pii` (optional)**
+- Scrubs PII (Personally Identifiable Information) from test fixture files
+- Requires three parameters:
+  - `--test:fixtures:scrub_pii_source`: Excel file with PII mappings
+  - `--test:fixtures:scrub_pii_paystub`: Source paystub filename for lookup in Excel
+  - `--test:fixtures:scrub_pii_target`: One or more files to scrub (JSON or TXT)
+- Supports field-label-aware replacement (e.g., different values for "Employee ID" vs "Check Number")
+- Works with both raw PDF JSON files and table text files
+- Example: `--test:fixtures:scrub_pii --test:fixtures:scrub_pii_source "map.xlsx" --test:fixtures:scrub_pii_paystub "statement.pdf" --test:fixtures:scrub_pii_target "fixture.json" "fixture.txt"`
+
+**`--test:fixtures:scrub_pii_source <path>` (required with scrub_pii or generate)**
+- Path to Excel (.xlsx) file containing PII scrubbing mappings
+- Excel format: columns for paystub filename, field label, old value, new value
+- Used for field-label-aware replacement to avoid replacing the same number in different contexts
+- Example: Employee ID "2606316" → "500", but separately Check Number "91786" → "123"
+
+**`--test:fixtures:scrub_pii_paystub <name>` (required with scrub_pii)**
+- Source paystub filename to look up in the PII mapping Excel file
+- Should match the filename column in the Excel mapping
+- Used to find the correct set of replacements for this specific paystub
+- Example: `"20250815 - Classy - Pay Statement - 20250727 - 20250809.PDF"`
+
+**`--test:fixtures:scrub_pii_target <paths...>` (required with scrub_pii)**
+- One or more target files to scrub (JSON or TXT format)
+- Can be relative or absolute paths
+- For JSON files: scrubs text within `pagesDetailed[].textItems[].str` fields
+- For TXT files: scrubs text content directly
+- Example: `"fixtures/paystub_20250815.json" "fixtures/paystub_20250815_tables.txt"`
 
 **`--output:csv` (optional)**
 - Outputs extracted pay data in CSV format with human-readable column headers
@@ -268,6 +325,105 @@ npm run dev -- --input:raw_pdf fixtures/paystub_20250815.json --output:unformatt
 # Dump raw pdf-parse object (omit binary) to a file in the directory
 npm run dev -- -d data/paystubs --file "statement.pdf" --output:raw_pdf --output:raw_pdf_omit_binary --output:file fixtures/statement_no_binary.json
 ```
+
+## Test Fixture Generation
+
+### Overview
+The test fixture generation system provides a complete workflow for creating PII-safe test fixtures from source paystub PDFs. It ensures that both the JSON data and table text outputs are consistent and reproducible.
+
+### Implementation Architecture
+
+**Shared PDF Extraction Function:**
+```typescript
+extractRawPdfData(buffer: Buffer, includeBinary: boolean): Promise<RawPdfData>
+```
+- Used by both `--output:raw_pdf` and `--test:fixtures:generate` paths
+- Ensures consistent font dictionary indices (e.g., `g_d0_f1` vs `g_d1_f1`)
+- Avoids pdf.js double-initialization issues
+- Includes horizontal line detection logic
+
+**Shared Table Processing Function:**
+```typescript
+processRawPdfPages(pagesDetailed, verbose, tolerance, padColumns): string
+```
+- Used by both fixture generation and `--input:raw_pdf` processing
+- Filters items above "Non Negotiable" marker
+- Generates consistent pipe-delimited table text output
+- Same parameters ensure identical output from identical input data
+
+### Consistency Guarantee
+
+The fixture generation workflow ensures that:
+1. **`--test:fixtures:generate`** → produces `paystub_YYYYMMDD.json` and `paystub_YYYYMMDD_tables.txt`
+2. **`--input:raw_pdf paystub_YYYYMMDD.json --output:unprocessed_table_text`** → produces identical table text
+
+This is achieved by:
+- Both paths use the same `extractRawPdfData()` function for PDF extraction
+- Both paths use the same `processRawPdfPages()` function for table text generation
+- Same function parameters (verbose=false, tolerance, padColumns=false)
+- No intermediate processing or data transformation between steps
+
+**Verification:**
+```bash
+# Generate fixtures
+npm run dev -- --file "source.pdf" --test:fixtures:generate --test:fixtures:scrub_pii_source "map.xlsx"
+
+# Regenerate table text from JSON
+npm run dev -- --input:raw_pdf "fixtures/paystub_20250815.json" \
+  --output:unprocessed_table_text --output:file "fixtures/verify.txt"
+
+# Verify identical output
+diff fixtures/paystub_20250815_tables.txt fixtures/verify.txt
+# No output = identical files
+```
+
+### PII Scrubbing
+
+**Field-Label-Aware Replacement:**
+- Maps (paystub_file, field_label, old_value) → new_value
+- Enables different replacement values for the same number in different contexts
+- Example: Employee ID "2606316" → "500", but Check Number "91786" → "123"
+- Avoids incorrect replacements where the same number appears in multiple fields
+
+**Excel File Structure:**
+
+The PII scrubbing Excel file contains structured data for multiple paystubs with this layout:
+
+```
+Row N:   | Paystub File |
+Row N+1: | [Filename: "20250815 - Classy - Pay Statement - 20250727 - 20250809.PDF"] |
+Row N+2: | (metadata) |
+Row N+3: | Original Paystub Info |
+...      | (more metadata) |
+Row M:   | Source Data | [13 columns A-M] | PII Scrubbed Data | [13 columns N-Z] |
+Row M+1: | [Source values] ... | [Scrubbed values] ... |
+```
+
+**Column Organization:**
+- **Columns A-M** (13 columns): Source data (original/real values from PDF)
+- **Columns N-Z** (13 columns): Scrubbed data (sanitized replacement values)
+- The scrubbed data mirrors the exact layout of source data, offset by 13 columns
+
+**Mapping Generation:**
+- System compares each source cell (cols A-M) with corresponding scrubbed cell (cols N-Z)
+- Creates mapping only when values differ
+- Detects field labels by looking 1-3 columns left for text values
+- Supports multiple mappings for same value with different field labels (context-aware)
+- Uses Excel formatted values (cell.w) to match PDF display format (e.g., "9,560.00" not "9560")
+
+**Table Types in Excel:**
+1. **Earnings Statement**: Label-value pairs (label immediately left of value)
+   - Example: Column J="Net Pay", Column K="4,980.96"
+2. **Other Tables** (Direct Deposits, Earnings, Taxes, Deductions, Time Off): 
+   - Label in first column, values in subsequent columns
+   - Example: Column G="BANK OF AMERICA, N.A.", Column K="4,980.96"
+
+**Supported File Types:**
+- JSON: Scrubs `pagesDetailed[].textItems[].str` fields
+- TXT: Scrubs text content directly
+
+**Detailed Documentation:**
+See `PII_SCRUBBING_GUIDE.md` for complete Excel format specification, examples, and troubleshooting guidance.
 
 ## Error Handling
 
