@@ -213,7 +213,7 @@ paystub-parser --test:fixtures:scrub_pii --test:fixtures:scrub_pii_source "data/
 - Source paystub filename to look up in the PII mapping Excel file
 - Should match the filename column in the Excel mapping
 - Used to find the correct set of replacements for this specific paystub
-- Example: `"20250815 - Classy - Pay Statement - 20250727 - 20250809.PDF"`
+- Example: `"Pay-Statement.PDF"`
 
 **`--test:fixtures:scrub_pii_target <paths...>` (required with scrub_pii)**
 - One or more target files to scrub (JSON or TXT format)
@@ -391,7 +391,7 @@ The PII scrubbing Excel file contains structured data for multiple paystubs with
 
 ```
 Row N:   | Paystub File |
-Row N+1: | [Filename: "20250815 - Classy - Pay Statement - 20250727 - 20250809.PDF"] |
+Row N+1: | [Filename: "Pay-Statement.PDF"] |
 Row N+2: | (metadata) |
 Row N+3: | Original Paystub Info |
 ...      | (more metadata) |

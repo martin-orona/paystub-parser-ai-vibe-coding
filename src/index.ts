@@ -1374,7 +1374,7 @@ async function handlePiiScrubbing(options: CliArgs): Promise<void> {
     // If no target files provided, derive defaults from paystub filename
     let targetFiles = options.testFixturesScrubPiiTarget || [];
     if (targetFiles.length === 0) {
-        // Extract date from paystub filename (e.g., "20250801 - Classy - Pay Statement - ..." -> "20250801")
+        // Extract date from paystub filename (e.g., "20250801 - Pay-Statement - ..." -> "20250801")
         const dateMatch = options.testFixturesScrubPiiPaystub.match(/^(\d{8})/);
         if (!dateMatch) {
             throw new Error(`Could not extract date (YYYYMMDD) from paystub filename: "${options.testFixturesScrubPiiPaystub}". Expected format: "YYYYMMDD - ..."`);

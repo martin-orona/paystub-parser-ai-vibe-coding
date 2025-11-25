@@ -648,7 +648,7 @@ npm run dev -- \
 ```bash
 # Generate all test fixtures (JSON + tables.txt) with PII scrubbing in one command
 npm run dev -- \
-  --file "data/paystubs/20250815 - Classy - Pay Statement - 20250727 - 20250809.PDF" \
+  --file "data/paystubs/Pay-Statement.PDF" \
   --test:fixtures:generate \
   --test:fixtures:scrub_pii_source "data/paystubs/pii-removal.xlsx"
 

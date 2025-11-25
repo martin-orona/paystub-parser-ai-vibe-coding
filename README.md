@@ -57,56 +57,29 @@ What did I learn? (in November 2025)
 
 ## Quick Start
 
-- Extract pay data to CSV (default output format):
-  ```bash
-  npm run dev -- --file "data/paystubs/20250815 - Pay Statement - 20250727 - 20250809.PDF" \
-    --output:csv --output:console
-  ```
-- Extract pay data to JSON:
-  ```bash
-  npm run dev -- --file "data/paystubs/20250815 - Pay Statement - 20250727 - 20250809.PDF" \
-    --output:json --output:console
-  ```
 - Extract pay data to Excel:
   ```bash
-  npm run dev -- --file "data/paystubs/20250815 - Pay Statement - 20250727 - 20250809.PDF" \
-    --output:excel --output:file output.xlsx
+  npm run dev -- --file "data/paystubs/Pay-Statement.PDF" --output:excel --output:file output.xlsx
   ```
 - Extract pay data to CSV file:
   ```bash
-  npm run dev -- --file "data/paystubs/20250815 - Pay Statement - 20250727 - 20250809.PDF" \
-    --output:csv --output:file output.csv
+  npm run dev -- --file "data/paystubs/Pay-Statement.PDF" --output:csv --output:file output.csv
   ```
 - Parse multiple files and output to Excel:
   ```bash
   npm run dev -- --file \
-    "data/paystubs/20250703 - Pay Statement - 20250623 - 20250628.PDF" \
-    "data/paystubs/20250815 - Pay Statement - 20250727 - 20250809.PDF" \
+    "data/paystubs/20250703-Pay-Statement.PDF" \
+    "data/paystubs/20250815-Pay-Statement.PDF" \
     --output:excel --output:file output.xlsx
   ```
-- Parse a single file and print formatted tables to console:
+- Parse a file and print formatted tables to console:
   ```bash
-  npm run dev -- --directory data/paystubs \
-    --file "20250703 - Pay Statement - 20250623 - 20250628.PDF" \
-    --output:unprocessed_table_text --output:console
-  ```
-- Parse a single file and print formatted tables with column alignment:
-  ```bash
-  npm run dev -- --directory data/paystubs \
-    --file "20250703 - Pay Statement - 20250623 - 20250628.PDF" \
+  npm run dev -- --file "data/paystubs/Pay-Statement.PDF" \
     --output:unprocessed_table_text_padded --output:console
   ```
-- Process a scrubbed fixture and print unformatted fields (rules-driven):
+- Generate a PII-safe test fixture:
   ```bash
-  npm run dev -- --input:raw_pdf fixtures/paystub_20250815.json \
-    --output:unformatted --output:console
-  ```
-- Generate a PII-safe fixture without binary:
-  ```bash
-  npm run dev -- -d data/paystubs \
-    --file "20250815 - Pay Statement - 20250727 - 20250809.PDF" \
-    --output:raw_pdf --output:raw_pdf_omit_binary \
-    --output:file fixtures/paystub_20250815_no_binary.json
+  npm run dev -- --test:fixtures:generate --test:fixtures:scrub_pii_source "data/paystubs/pii-removal.xlsx" --file "data/paystubs/20250815*.PDF"
   ```
 
 ## CLI Parameters
@@ -135,7 +108,7 @@ Here are some of the commonly useful parameters.
 Generate complete test fixtures (raw PDF JSON, table text, and PII-scrubbed versions) in one command:
 
 ```bash
-npm run dev -- --file "data/paystubs/20250815 - Classy - Pay Statement - 20250727 - 20250809.PDF" \
+npm run dev -- --file "data/paystubs/20Pay-Statement.PDF" \
   --test:fixtures:generate \
   --test:fixtures:scrub_pii_source "data/paystubs/pii-removal.xlsx"
 ```
@@ -149,7 +122,7 @@ This will:
 **Equivalent individual steps:**
 ```bash
 # Step 1: Extract raw PDF JSON
-npm run dev -- --file "data/paystubs/20250815 - Classy - Pay Statement - 20250727 - 20250809.PDF" \
+npm run dev -- --file "data/paystubs/Pay-Statement.PDF" \
   --output:raw_pdf --output:file "fixtures/paystub_20250815.json"
 
 # Step 2: Generate table text from JSON
@@ -159,13 +132,13 @@ npm run dev -- --input:raw_pdf "fixtures/paystub_20250815.json" \
 # Step 3: Scrub PII from JSON
 npm run dev -- --test:fixtures:scrub_pii \
   --test:fixtures:scrub_pii_source "data/paystubs/pii-removal.xlsx" \
-  --test:fixtures:scrub_pii_paystub "20250815 - Classy - Pay Statement - 20250727 - 20250809.PDF" \
+  --test:fixtures:scrub_pii_paystub "Pay-Statement.PDF" \
   --test:fixtures:scrub_pii_target "fixtures/paystub_20250815.json"
 
 # Step 4: Scrub PII from table text
 npm run dev -- --test:fixtures:scrub_pii \
   --test:fixtures:scrub_pii_source "data/paystubs/pii-removal.xlsx" \
-  --test:fixtures:scrub_pii_paystub "20250815 - Classy - Pay Statement - 20250727 - 20250809.PDF" \
+  --test:fixtures:scrub_pii_paystub "Pay-Statement.PDF" \
   --test:fixtures:scrub_pii_target "fixtures/paystub_20250815_tables.txt"
 ```
 
