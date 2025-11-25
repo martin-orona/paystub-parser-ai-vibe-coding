@@ -25,7 +25,6 @@ interface CliArgs {
     inputRawPdfFile?: string; // --input:raw_pdf <path>
     payDataRegexParsingRules?: string;
     parsingTableContentBoundaryTolerance?: number; // --parsing:table_content_boundary_tolerance <pixels>
-    output?: string;
     outputFile?: string; // --output:file <path|name>
     outputRawText?: boolean; // --output:raw_text
     outputUnprocessedTableText?: boolean; // --output:unprocessed_table_text
@@ -2292,7 +2291,7 @@ export async function main(args?: string[]): Promise<void> {
                     console.log(csvContent);
                     console.log('--- Pay Data CSV End ---');
                 } else {
-                    const targetName = options.outputFile || options.output || 'output.csv';
+                    const targetName = options.outputFile || 'output.csv';
                     const resolvedPath = resolveOutputPath(targetName, options.directory);
                     await writeFile(resolvedPath, csvContent, 'utf8');
                     console.log(`\nPay data CSV written to: ${resolvedPath}`);
@@ -2307,7 +2306,7 @@ export async function main(args?: string[]): Promise<void> {
                     console.log(content);
                     console.log('--- Pay Data JSON End ---');
                 } else {
-                    const targetName = options.outputFile || options.output || 'output.json';
+                    const targetName = options.outputFile || 'output.json';
                     const resolvedPath = resolveOutputPath(targetName, options.directory);
                     await writeFile(resolvedPath, content, 'utf8');
                     console.log(`\nPay data JSON written to: ${resolvedPath}`);
@@ -2318,7 +2317,7 @@ export async function main(args?: string[]): Promise<void> {
                     console.warn('\nWarning: --output:excel cannot be used with --output:console (Excel files must be written to disk)');
                     console.log('Writing to default file: output.xlsx');
                 }
-                const targetName = options.outputFile || options.output || 'output.xlsx';
+                const targetName = options.outputFile || 'output.xlsx';
                 const resolvedPath = resolveOutputPath(targetName, options.directory);
                 writePayDataAsExcel(extractedDataList, resolvedPath);
                 console.log(`\nPay data Excel file written to: ${resolvedPath}`);
@@ -2357,35 +2356,34 @@ function parseCommandLine(args: string[] | undefined): CliArgs {
     program
         .name('paystub-parser')
         .description('Parse PDF paystubs and extract structured financial data')
-        .option('-d, --directory <path>', 'Directory containing paystub PDF files (optional if --file is a full/relative path)')
         .option('--file <files...>', 'Specific file(s) to parse (absolute path, relative to CWD, or relative to --directory)')
-        .option('--input:raw_pdf <path>', 'Use previously extracted raw PDF JSON as input instead of reading PDF')
+        .option('-d, --directory <path>', 'Directory containing paystub PDF files (optional if --file is a full/relative path)')
         .option('--file-pattern <regex>', 'Regex pattern to filter files')
         .option('--file-pattern-flags <flags>', 'Regex flags (e.g., "i", "im")')
         .option('--pay-data:regex-parsing-rules <path>', 'JSON file with regex parsing rules', 'src/regex.rules.json')
-        .option('--parsing:table_content_boundary_tolerance <pixels>', 'Tolerance in pixels for table content boundary (right edge)', '5')
-        .option('--pdf-content:include-horizontal-lines', 'Include horizontal line markers in extracted text', false)
-        .option('--pdf-content:raw-text', 'Use pdf-parse default text extraction (no custom grouping)', false)
         .option('--output:file <path>', 'Output file path/name for raw or structured data')
+        .option('--output:console', 'Output raw parsed PDF text or raw PDF object to console instead of file', false)
         .option('--output:raw_text', 'Write raw parsed PDF text to output file (no data filtering)', false)
         .option('--output:raw_pdf', 'Output pdf-parse content object without binary (metadata + structured data)', false)
         .option('--output:raw_pdf_include_binary', 'Include binaryBase64 in raw_pdf output (for complete reproduction)', false)
         .option('--output:unprocessed_table_text', 'Output parsed table text without regex extraction', false)
         .option('--output:unprocessed_table_text_padded', 'Output parsed table text with column-aligned padding', false)
         .option('--output:unformatted', 'Output raw pay data object from regex extraction (unformatted)', false)
-        .option('--output:console', 'Output raw parsed PDF text or raw PDF object to console instead of file', false)
         .option('--output:csv', 'Output extracted pay data in CSV format (default if no output mode specified)', false)
         .option('--output:json', 'Output extracted pay data in JSON format', false)
         .option('--output:excel', 'Output extracted pay data in Excel (.xlsx) format', false)
-        .option('-o, --output <path>', 'Output file path')
-        .option('-v, --verbose', 'Verbose logging', false)
         .option('--continue', 'Continue on errors during batch processing', false)
+        .option('--input:raw_pdf <path>', 'Use previously extracted raw PDF JSON as input instead of reading PDF')
+        .option('--parsing:table_content_boundary_tolerance <pixels>', 'Tolerance in pixels for table content boundary (right edge)', '5')
+        .option('--pdf-content:include-horizontal-lines', 'Include horizontal line markers in extracted text', false)
+        .option('--pdf-content:raw-text', 'Use pdf-parse default text extraction (no custom grouping)', false)
         .option('--test:fixtures:scrub_pii', 'Scrub PII from test fixture files for safe testing', false)
         .option('--test:fixtures:scrub_pii_source <path>', 'Path to Excel file containing PII scrubbing data')
         .option('--test:fixtures:scrub_pii_paystub <name>', 'Name of paystub in source file to use for PII scrubbing')
         .option('--test:fixtures:scrub_pii_target <files...>', 'Test fixture file(s) to scrub (.json or .txt)')
         .option('--test:fixtures:simplify_json <files...>', 'Simplify JSON fixture files by removing position/style properties')
-        .option('--test:fixtures:generate', 'Generate test fixtures from source paystub PDF (requires --file and --test:fixtures:scrub_pii_source)', false);
+        .option('--test:fixtures:generate', 'Generate test fixtures from source paystub PDF (requires --file and --test:fixtures:scrub_pii_source)', false)
+        .option('-v, --verbose', 'Verbose logging', false);
 
     program.parse(args || process.argv);
     const rawOpts = program.opts<Record<string, any>>();

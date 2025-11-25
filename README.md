@@ -1,3 +1,60 @@
+Why does this tool exist?
+> I needed to gather data from several of my paystubs. Doing it manually is tedious. I have had to do it multiple times already, and will probably have to do it again multiple times. So I wrote a utility app to do it for me.
+
+Why does this repo exist?
+> I wrote the tool by hand, the traditional way. Any AI help was fancy auto-complete. Then I decided to see what the current AI coding models could do. I created this repo and essentially Vibe Coded this tool.
+
+What did I learn? (in November 2025)
+
+* About some AI LLM coding models
+> * Clause Opus 4.5 is a better at coding. It is like working with a mid-to-senior level engineer; Clause Sonnet with several years of experience under its belt.
+> * Claude Sonnet 4.5 is good at coding. It is like working with a junior engineer; a very eager, confident, closed-minded, short sigthed junior engineer.
+> * GPT 5 is not good at coding. It does okay for simple tasks, it is like working with an intern or new engineer hire right out of school.
+> * Claude Haiku 4.5 is okay when looking at code with very limited scope. When is it worth using if Sonnet and Opus are available? When trying to save some compute cycles and their environmental impact.
+>    - This one was also unreliable when used with a Github Copilot license in VS Code.
+> * GPT-5 Mini is bad. Not worth using.
+
+
+* About using AI coding tools
+> * AI auto-complete is great, it has been for decades.
+>   * Is it better with AI? It depends.
+>   * A great thing about traditional auto-complete is that it is fast.
+>   * AI auto-complete is currently not fast enough.
+>   * When I'm going slow, maybe because I'm thinking about the code as I write it, then AI auto-complete can catch up and is more useful that non-AI auto-complete.
+>   * If the auto-complete is limited to suggestions on the code that is visible on the screen, its usefulness is significantly reduced because I have to reduce my coding speed to give the AI time to make suggestions.
+>   * If the auto-complete looks at the whole file, or multiple files, it can be very useful for quickly implementing a pattern in the code. This is better because this broader scope gives it more time to make good suggestions before I move on to something else. I'm going to be spending more time working on a module than I spend working on a single line of code.
+> * Vibe Coding is slower than hand coding.
+>   * Vibe Coding is not a good way for a senior engineer to build product code.
+>   * I wrote the project by hand myself and I was learning about parsing PDFs as I went along. With that knowledge, I already knew what the AI generated version of the project should do, so I was able to keep the AI on a good path to achieve the functionality I wanted. Even so, it took longer for the AI to get to complete functionality than it took me to do it by hand the first time. If I did it again by hand it would go even faster.
+> * Vibe Coding can be faster than normal coding.
+>   * If you don't care about quality, you can get an AI to code something quickly.
+>   * A non-software engineer, e.g. a designer or product manager, can make a functional prototype to server as a low fidelity "working demo".
+> * AI people are people too.
+>   * It was cool to see the AI go through the same stumbling blocks that I went through.
+>   * It consistently chose a more short-sighted approach than I would have, but it was fun to see.
+>   * The AI has a short attention span like a person does. When you are working with another person, they will often forget details that are relevant. Even though I was talking to the AI in text, so it had what I said and could read it to make sure it took everything into account before delivering its final answer, it would often lose track of some info and I would have to remind it.
+>   * The AI gets stuck on its ideas like people do too, so in practice it looks like a stubborn engineer :p
+>   * The AI is happy to fix bug A in one place that creates bug B in a different place, and then fix bug B but re-introduce bug A.
+> * AI iterates quicker than humans do.
+>   * When there was some debugging to do, the AI was able to write trace statements to figure out what is happening in the code much more quickly than I do.
+>   * I need a debugger where the AI can iterate with trace statements just as quickly.
+> * Humans will need to be system/requirements engineers more than software engineers.
+>   * Once you get the requirements and specifications for a software component/product good enough to ensure production-level quality, you can probably format it in a way that a good AI model can generate the code.
+>   * Good test cases are going to be a key part of gaining confidence in AI generated code.
+>   * Comprehensive test cases are going to be a key part in gaining confidence in an AI generated component/product.
+>   * This work can be done by people that are not trained as Software Engineers.
+>   * Without enough rigor in the requirements and test cases, the AI will produce code with bugs.
+> * AI is good for learning.
+>   * If you don't know something, AI is great at answering questions and explaining patiently.
+> * AI is not to be trusted.
+>   * AI is not all-knowing.
+>   * AI doesn't know things that didn't exist when the model was created.
+>   * LLMs are statistics applied to language use. They are probabilistic text generating machines, aka "stochastic parrots".
+>   * Recent estimates are that LLMs produce 1/3 incorrect/untrue answers. The best case is that one three answers is obviously wrong. The hard case is that it will give an answer that is mostly correct but has incorrectness in a critical part of the answer.
+>   * Junior-skill level people are the most susceptible to be misled by an AI. The senior-skill people can spot where the AI is wrong.
+>   * The hard part is going to be converting from junior-skill to senior-skill if "AI replaces junior people".
+
+
 ## Quick Start
 
 - Extract pay data to CSV (default output format):
@@ -51,6 +108,27 @@
     --output:raw_pdf --output:raw_pdf_omit_binary \
     --output:file fixtures/paystub_20250815_no_binary.json
   ```
+
+## CLI Parameters
+
+### Full list of supported CLI parameters
+
+To get a full list of the supported CLI parameters:
+```
+npm run dev -- --help
+```
+
+### Frequently used CLI parameters
+
+Here are some of the commonly useful parameters.
+
+* `--file <files...>` - Specific file(s) to parse (absolute path, relative to CWD, or relative to `--directory`)
+* `-d, --directory <path>` - Directory containing paystub PDF files (optional if `--file` is a full/relative path)
+* `--file-pattern <regex>` - Regex pattern to filter files
+* `--file-pattern-flags <flags>` - Regex flags (e.g., "i", "im")
+* `--pay-data:regex-parsing-rules <path>` - JSON file with regex parsing rules. This allows for extracting different data without having to modify code. The default value is 'src/regex.rules.json'
+* `--output:file <path>` - Output file path/name for raw or structured data
+* `--output:console` - Output raw parsed PDF text or raw PDF object to console instead of file
 
 ## Test Fixture Generation
 
