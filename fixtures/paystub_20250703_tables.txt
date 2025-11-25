@@ -1,0 +1,52 @@
+John Doe
+Earnings Statement
+==================
+Employee ID | 500
+Fed Taxable Income | 4,000.00
+Check Date | March 21, 2025
+Voucher Number | 123
+Location | HQ1
+Fed Filing Status | S+ $120
+Period Beginning | March 1, 2025
+Net Pay | 2,850.00
+Salary | 4,000.00
+State Filing Status | S-0
+Period Ending | March 14, 2025
+Total Hours Worked | 40.00
+------------------
+
+Earnings | Rate | Hours | Amount | YTD
+======================================
+REGULAR | 100.0000 | 40.00 | 4,000.00 | 12,000.00
+--------------------------------------
+Gross Earnings |  | 40.00 | 4,040.40 | 12,000.00
+
+Deductions | Amount | YTD
+=========================
+No Deductions |  | 
+-------------------------
+
+Taxes | Amount | YTD
+====================
+CA | 210.00 | 630.00
+CASDI-E | 220.00 | 660.00
+FITW | 230.00 | 690.00
+MED | 240.00 | 720.00
+SS | 250.00 | 750.00
+--------------------
+Taxes | 1,150.00 | 3,450.00
+
+Direct Deposits | Type | Account | Amount
+=========================================
+BANK OF AMERICA, N.A. | C | ***4567 | 2,850.00
+-----------------------------------------
+Total Direct Deposits |  |  | 2,850.00
+
+Time Off | Available to Use | Plan Year Used
+============================================
+COVID | 40.00 | 0.00
+Jury Duty | 24.00 | 0.00
+SICK | 70.00 | 40.00
+US | -88.00 | 88.00
+Other | 36.00 | 0.00
+--------------------------------------------

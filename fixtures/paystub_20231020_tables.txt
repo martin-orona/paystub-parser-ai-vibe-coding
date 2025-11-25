@@ -1,0 +1,64 @@
+John Doe
+Earnings Statement
+==================
+Employee ID | 500
+Fed Taxable Income | 10.00
+Check Date | March 21, 2025
+Voucher Number | 123
+Location | HQ1
+Fed Filing Status | S+ $120
+Period Beginning | March 1, 2025
+Net Pay | -4,826.41
+Salary | (8,000.00)
+State Filing Status | S-0
+Period Ending | March 14, 2025
+Total Hours Worked | -80.00
+------------------
+
+Earnings | Rate | Hours | Amount | YTD
+======================================
+ER Cost of |  | 0.00 | -510.00 | -1,530.00
+ER Cost of |  | 0.00 | -500.00 | -1,500.00
+ER Cost of |  | 0.00 | -490.00 | -1,470.00
+ER Cost of |  | 0.00 | -480.00 | -1,440.00
+ER Cost of |  | 0.00 | -470.00 | -1,410.00
+GROUP TE |  | 0.00 | -460.00 | -1,380.00
+Holiday Me |  |  |  | -1,350.00
+Leave with |  |  |  | -1,320.00
+PTO Memo |  |  |  | -1,290.00
+Regular | 100.0000 | -80.00 | -8,000.00 | -24,000.00
+--------------------------------------
+Gross Earnings |  | -80.00 | -11,220.00 | -33,660.00
+
+Deductions | Amount | YTD
+=========================
+DENTAL INS | -90.00 | -270.00
+GROUP TERM LIFE CALCULA | -80.00 | -240.00
+Vol Employee Life | -70.00 | -210.00
+-------------------------
+Deductions | -240.00 | -720.00
+
+Direct Deposits | Type | Account | Amount
+=========================================
+BANK OF AMERICA, N.A. | C | ***4567 | -7,610.00
+-----------------------------------------
+Total Direct Deposits |  |  | -7,610.00
+
+Taxes | Amount | YTD
+====================
+CA | -190.00 | -570.00
+CASDI-E | -180.00 | -540.00
+FITW | -170.00 | -510.00
+MED | -160.00 | -480.00
+SS | -150.00 | -450.00
+--------------------
+Taxes | -850.00 | -2,550.00
+
+Time Off | Available to Use | Plan Year Used
+============================================
+COVID | 80.00 | 0.00
+Floating | 8.00 | 0.00
+Sick | 120.00 | 120.00
+US | -24.00 | 24.00
+Other | 24.00 | 0.00
+--------------------------------------------

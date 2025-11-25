@@ -6,6 +6,16 @@ import { loadRules, extractPayData } from './extractor';
 import { formatPayDataAsCSV } from './output/csv';
 import { writePayDataAsExcel } from './output/excel';
 import * as XLSX from 'xlsx';
+import {
+    type TableName,
+    isMainTableRegion,
+    detectTableHeaders,
+    getTableForColumn,
+    getFirstColumnOfTable,
+    isFieldLabel,
+    getRowLabelForCell,
+    fieldLabelsMatch
+} from './excelTableDetection';
 
 interface CliArgs {
     directory?: string;
@@ -108,47 +118,6 @@ async function resolveFileGlob(filePath: string, baseDir?: string): Promise<stri
     }
 
     return matches;
-}
-
-/**
- * Determines if a value is a field label/header rather than actual data
- * 
- * Field labels are non-numeric text values that describe what a data field contains.
- * This function filters out values that are clearly data (numbers, dates, account numbers)
- * to prevent them from being incorrectly treated as field labels.
- * 
- * Excluded patterns (returns false - these are DATA, not labels):
- * - Pure numbers: "123", "123.45", "1,234.56", "9,560.00"
- * - Currency: "$123.45", "-$45.00"
- * - Percentages: "12.5%", "100%"
- * - Dates: "01/15/2025", "12/31/2024"
- * - Masked account numbers: "***6457", "*** 6457"
- * 
- * Included patterns (returns true - these are LABELS):
- * - Text with letters: "Net Pay", "Total Direct Deposits", "Federal Tax"
- * - Mixed alphanumeric: "401(k)", "W-2"
- * 
- * @param value - The trimmed string value to check
- * @returns true if value is a field label, false if it's data
- */
-function isFieldLabel(value: string): boolean {
-    if (!value) return false;
-
-    // Exclude numeric formats (currency, percentages, formatted numbers)
-    if (value.match(/^[\d,.$%-]+$/)) return false;
-
-    // Exclude dates in numeric format (MM/DD/YYYY or similar)
-    if (value.match(/^\d+\/\d+\/\d+$/)) return false;
-
-    // Exclude dates in text format (e.g., "March 21, 2025", "August 15, 2025")
-    // Pattern: Month name (full or abbreviated) + day + year
-    if (value.match(/^(January|February|March|April|May|June|July|August|September|October|November|December|Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\s+\d{1,2},?\s+\d{4}$/i)) return false;
-
-    // Exclude masked account numbers (asterisks followed by digits)
-    if (value.match(/^\*+\s*\d+$/)) return false;
-
-    // Everything else that contains some text is likely a field label
-    return true;
 }
 
 interface TableBoundary {
@@ -722,16 +691,14 @@ async function parsePiiScrubbingExcel(filePath: string, paystubName: string): Pr
         // Check if this row contains table headers and update the persistent map
         let foundHeaderInRow = false;
 
-        // Excel layout reference (rows are 1-indexed in Excel, 0-indexed here):
-        // - R112-R113 (rows 111-112): Check Date summary info (small tables at top)
-        // - R115-R119 (rows 114-118): Direct Deposits SUMMARY (duplicate at top)
-        // - R128-R131 (rows 127-130): Earnings Statement METADATA (label-value pairs, NOT a table)
-        // - R133+ (rows 132+): Main tables (Earnings, Deductions, Taxes, Direct Deposits, Time Off)
+        // Excel layout: There are TWO Direct Deposits tables in each paystub section:
+        // 1. Summary table (relative rows ~6-10): Quick reference in the header
+        // 2. Main table (relative rows ~25+): Full details in the body
         //
-        // We should only set table context for the MAIN tables (row >= 132), not for:
-        // - Summary tables at top (which would incorrectly persist to metadata rows)
-        // - Metadata section (which uses label-value pairs, not table format)
-        const isMainTableRegion = row >= 132; // Skip header/summary/metadata rows
+        // We should only set table context for the MAIN tables (body), not the summary,
+        // because the summary table headers would incorrectly persist to unrelated rows.
+        const relativeRow = row - dataStartRow;
+        const isMainTableRegion = relativeRow >= 20; // Main tables start ~20 rows after section start
 
         // Scan for table headers to determine which columns belong to which table
         // Also capture column headers (Amount, YTD, Rate, Hours, etc.) for same-value disambiguation
@@ -1787,8 +1754,16 @@ function scrubJsonObject(obj: any, mappings: PiiScrubbingMapping[], verbose: boo
                         }
 
                         // Exclude if there's a field label mismatch
-                        if (currentFieldLabel && m.fieldLabel.trim().toLowerCase() !== currentFieldLabel.trim().toLowerCase()) {
-                            return false;
+                        // Allow partial matches where one label is a prefix of the other
+                        // This handles multi-line labels like "BANK OF" vs "BANK OF AMERICA, N.A."
+                        if (currentFieldLabel) {
+                            const mappingLabel = m.fieldLabel.trim().toLowerCase();
+                            const jsonLabel = currentFieldLabel.trim().toLowerCase();
+                            const exactMatch = mappingLabel === jsonLabel;
+                            const prefixMatch = mappingLabel.startsWith(jsonLabel) || jsonLabel.startsWith(mappingLabel);
+                            if (!exactMatch && !prefixMatch) {
+                                return false;
+                            }
                         }
 
                         // Exclude if there's a column header mismatch
@@ -1825,7 +1800,11 @@ function scrubJsonObject(obj: any, mappings: PiiScrubbingMapping[], verbose: boo
                             // Only apply if we have field label AND table context match
                             // Also check column header if the mapping has one
                             if (mapping.fieldLabel && mapping.fieldLabel.trim() && mapping.excelTableContext && currentTableContext && currentFieldLabel) {
-                                const fieldLabelMatch = mapping.fieldLabel.trim().toLowerCase() === currentFieldLabel.trim().toLowerCase();
+                                const mappingLabel = mapping.fieldLabel.trim().toLowerCase();
+                                const jsonLabel = currentFieldLabel.trim().toLowerCase();
+                                // Allow prefix match for multi-line labels like "BANK OF" vs "BANK OF AMERICA, N.A."
+                                const fieldLabelMatch = mappingLabel === jsonLabel ||
+                                    mappingLabel.startsWith(jsonLabel) || jsonLabel.startsWith(mappingLabel);
                                 const tableContextMatch = mapping.excelTableContext === currentTableContext;
 
                                 // If mapping has a column header, require it to match
@@ -1884,22 +1863,28 @@ function scrubJsonObject(obj: any, mappings: PiiScrubbingMapping[], verbose: boo
                             let shouldReplace = false;
 
                             // Apply if field label matches AND column header matches (if mapping has one)
-                            if (mapping.fieldLabel && mapping.fieldLabel.trim() && currentFieldLabel &&
-                                mapping.fieldLabel.trim().toLowerCase() === currentFieldLabel.trim().toLowerCase()) {
+                            // Allow prefix match for multi-line labels like "BANK OF" vs "BANK OF AMERICA, N.A."
+                            if (mapping.fieldLabel && mapping.fieldLabel.trim() && currentFieldLabel) {
+                                const mappingLabel = mapping.fieldLabel.trim().toLowerCase();
+                                const jsonLabel = currentFieldLabel.trim().toLowerCase();
+                                const fieldLabelMatch = mappingLabel === jsonLabel ||
+                                    mappingLabel.startsWith(jsonLabel) || jsonLabel.startsWith(mappingLabel);
 
-                                // Check column header if the mapping has one
-                                let columnHeaderOk = true;
-                                if (mapping.excelColumnHeader && currentColumnHeader) {
-                                    columnHeaderOk = mapping.excelColumnHeader.toLowerCase() === currentColumnHeader.toLowerCase();
-                                } else if (mapping.excelColumnHeader && !currentColumnHeader) {
-                                    // Mapping requires column header but we don't have one - skip in Pass 2
-                                    columnHeaderOk = false;
-                                }
+                                if (fieldLabelMatch) {
+                                    // Check column header if the mapping has one
+                                    let columnHeaderOk = true;
+                                    if (mapping.excelColumnHeader && currentColumnHeader) {
+                                        columnHeaderOk = mapping.excelColumnHeader.toLowerCase() === currentColumnHeader.toLowerCase();
+                                    } else if (mapping.excelColumnHeader && !currentColumnHeader) {
+                                        // Mapping requires column header but we don't have one - skip in Pass 2
+                                        columnHeaderOk = false;
+                                    }
 
-                                if (columnHeaderOk) {
-                                    shouldReplace = true;
-                                    if (verbose) {
-                                        console.log(`  [DEBUG] Field label match: mapping.fieldLabel="${mapping.fieldLabel}" currentFieldLabel="${currentFieldLabel}" tableContext="${currentTableContext || '(none)'}" colHeader="${currentColumnHeader || '(none)'}" value="${value}" mapping="${mapping.sourceValue}"=>"${mapping.scrubbedValue}"`);
+                                    if (columnHeaderOk) {
+                                        shouldReplace = true;
+                                        if (verbose) {
+                                            console.log(`  [DEBUG] Field label match: mapping.fieldLabel="${mapping.fieldLabel}" currentFieldLabel="${currentFieldLabel}" tableContext="${currentTableContext || '(none)'}" colHeader="${currentColumnHeader || '(none)'}" value="${value}" mapping="${mapping.sourceValue}"=>"${mapping.scrubbedValue}"`);
+                                        }
                                     }
                                 }
                             }

@@ -1,0 +1,4216 @@
+{
+  "numpages": 1,
+  "info": {
+    "total": 1,
+    "info": {
+      "PDFFormatVersion": "1.7",
+      "Language": null,
+      "EncryptFilterName": null,
+      "IsLinearized": false,
+      "IsAcroFormPresent": false,
+      "IsXFAPresent": false,
+      "IsCollectionPresent": false,
+      "IsSignaturesPresent": false,
+      "Title": "LT Check Printing Report",
+      "Author": "",
+      "Subject": "LT Check Printing Report",
+      "Creator": "Microsoft Reporting Services 2022.1.0.0",
+      "Producer": "Microsoft Reporting Services PDF Rendering Extension 2022.1.0.0",
+      "CreationDate": "D:20250819133021-05'00'"
+    },
+    "metadata": null,
+    "fingerprints": [
+      "17e26d866f746ebe5c2723d6c3214e45",
+      null
+    ],
+    "permission": null,
+    "outline": null,
+    "pages": []
+  },
+  "pagesDetailed": [
+    {
+      "number": 1,
+      "width": 612,
+      "height": 792,
+      "textItems": [
+        {
+          "str": "Direct Deposits",
+          "x": 322.848,
+          "y": 687.6,
+          "fontName": "g_d0_f1",
+          "width": 49.98575099999999,
+          "height": 7.999,
+          "fontSize": 7.999,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": " ",
+          "x": 372.83375100000006,
+          "y": 687.6,
+          "fontName": "g_d0_f1",
+          "width": 6.174248999999918,
+          "height": 0,
+          "fontSize": 0,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": "Type",
+          "x": 379.008,
+          "y": 687.6,
+          "fontName": "g_d0_f1",
+          "width": 16.437945,
+          "height": 7.999,
+          "fontSize": 7.999,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": " ",
+          "x": 395.445945,
+          "y": 687.6,
+          "fontName": "g_d0_f1",
+          "width": 69.458055,
+          "height": 0,
+          "fontSize": 0,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": "Account",
+          "x": 464.904,
+          "y": 687.6,
+          "fontName": "g_d0_f1",
+          "width": 27.100611999999995,
+          "height": 7.999,
+          "fontSize": 7.999,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": " ",
+          "x": 492.00461200000007,
+          "y": 687.6,
+          "fontName": "g_d0_f1",
+          "width": 67.43538799999999,
+          "height": 0,
+          "fontSize": 0,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": "Amount",
+          "x": 559.44,
+          "y": 687.6,
+          "fontName": "g_d0_f1",
+          "width": 26.22072199999999,
+          "height": 7.999,
+          "fontSize": 7.999,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": "",
+          "x": 322.848,
+          "y": 674.784,
+          "fontName": "g_d0_f1",
+          "width": 0,
+          "height": 0,
+          "fontSize": 0,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": "BANK OF",
+          "x": 322.848,
+          "y": 674.784,
+          "fontName": "g_d0_f1",
+          "width": 39.24463900000001,
+          "height": 8.999,
+          "fontSize": 8.999,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": "AMERICA,",
+          "x": 322.848,
+          "y": 664.848,
+          "fontName": "g_d0_f1",
+          "width": 43.744139000000004,
+          "height": 8.999,
+          "fontSize": 8.999,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": "N.A",
+          "x": 322.848,
+          "y": 654.912,
+          "fontName": "g_d0_f1",
+          "width": 15.244306,
+          "height": 8.999,
+          "fontSize": 8.999,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": "",
+          "x": 379.008,
+          "y": 674.784,
+          "fontName": "g_d0_f1",
+          "width": 0,
+          "height": 0,
+          "fontSize": 0,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": "C",
+          "x": 379.008,
+          "y": 674.784,
+          "fontName": "g_d0_f1",
+          "width": 6.002333,
+          "height": 8.999,
+          "fontSize": 8.999,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": " ",
+          "x": 385.010333,
+          "y": 674.784,
+          "fontName": "g_d0_f1",
+          "width": 79.893667,
+          "height": 0,
+          "fontSize": 0,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": "***4567",
+          "x": 464.904,
+          "y": 674.784,
+          "fontName": "g_d0_f1",
+          "width": 31.496500000000005,
+          "height": 8.999,
+          "fontSize": 8.999,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": " ",
+          "x": 496.4005000000001,
+          "y": 674.784,
+          "fontName": "g_d0_f1",
+          "width": 57.78349999999989,
+          "height": 0,
+          "fontSize": 0,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": "6,220.00",
+          "x": 554.184,
+          "y": 674.784,
+          "fontName": "g_d0_f1",
+          "width": 31.496500000000005,
+          "height": 8.999,
+          "fontSize": 8.999,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": "",
+          "x": 322.848,
+          "y": 653.904,
+          "fontName": "g_d0_f2",
+          "width": 0,
+          "height": 0,
+          "fontSize": 0,
+          "styleFamily": "sans-serif",
+          "isBold": false
+        },
+        {
+          "str": "Total Direct Deposits",
+          "x": 322.848,
+          "y": 653.904,
+          "fontName": "g_d0_f2",
+          "width": 80.005998,
+          "height": 7.999,
+          "fontSize": 7.999,
+          "styleFamily": "sans-serif",
+          "isBold": false
+        },
+        {
+          "str": " ",
+          "x": 402.85399800000005,
+          "y": 653.904,
+          "fontName": "g_d0_f2",
+          "width": 154.71400199999994,
+          "height": 0,
+          "fontSize": 0,
+          "styleFamily": "sans-serif",
+          "isBold": false
+        },
+        {
+          "str": "6,220.00",
+          "x": 557.568,
+          "y": 654.048,
+          "fontName": "g_d0_f3",
+          "width": 27.99649999999999,
+          "height": 7.999,
+          "fontSize": 7.999,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": "",
+          "x": 66.312,
+          "y": 633.024,
+          "fontName": "g_d0_f4",
+          "width": 0,
+          "height": 0,
+          "fontSize": 0,
+          "styleFamily": "sans-serif",
+          "isBold": false
+        },
+        {
+          "str": "Non Negotiable - This is not a check - Non Negotiable",
+          "x": 66.312,
+          "y": 633.024,
+          "fontName": "g_d0_f4",
+          "width": 476.836157,
+          "height": 19.999,
+          "fontSize": 19.999,
+          "styleFamily": "sans-serif",
+          "isBold": false
+        },
+        {
+          "str": "",
+          "x": 80.712,
+          "y": 645.84,
+          "fontName": "g_d0_f1",
+          "width": 0,
+          "height": 0,
+          "fontSize": 0,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": "116281",
+          "x": 80.712,
+          "y": 645.84,
+          "fontName": "g_d0_f1",
+          "width": 23.996999999999993,
+          "height": 7.999,
+          "fontSize": 7.999,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": " ",
+          "x": 104.70899999999999,
+          "y": 645.84,
+          "fontName": "g_d0_f1",
+          "width": 9.99875000000003,
+          "height": 0,
+          "fontSize": 0,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": "HQ1",
+          "x": 114.70775000000002,
+          "y": 645.84,
+          "fontName": "g_d0_f1",
+          "width": 57.76877799999998,
+          "height": 7.999,
+          "fontSize": 7.999,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": " ",
+          "x": 172.47652800000003,
+          "y": 645.84,
+          "fontName": "g_d0_f1",
+          "width": 9.99875000000003,
+          "height": 0,
+          "fontSize": 0,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": "2606316 45799 41593",
+          "x": 182.47527800000006,
+          "y": 645.84,
+          "fontName": "g_d0_f1",
+          "width": 75.9905,
+          "height": 7.999,
+          "fontSize": 7.999,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": " ",
+          "x": 258.4657780000003,
+          "y": 645.84,
+          "fontName": "g_d0_f1",
+          "width": 9.302221999999688,
+          "height": 0,
+          "fontSize": 0,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": "116281",
+          "x": 267.768,
+          "y": 646.416,
+          "fontName": "g_d0_f3",
+          "width": 26.997000000000003,
+          "height": 8.999,
+          "fontSize": 8.999,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": "",
+          "x": 81.648,
+          "y": 635.904,
+          "fontName": "g_d0_f3",
+          "width": 0,
+          "height": 0,
+          "fontSize": 0,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": "John Doe",
+          "x": 81.648,
+          "y": 635.904,
+          "fontName": "g_d0_f3",
+          "width": 54.740917,
+          "height": 8.999,
+          "fontSize": 8.999,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": "",
+          "x": 81.648,
+          "y": 625.464,
+          "fontName": "g_d0_f1",
+          "width": 0,
+          "height": 0,
+          "fontSize": 0,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": "222 2nd Ave",
+          "x": 81.648,
+          "y": 625.464,
+          "fontName": "g_d0_f1",
+          "width": 85.73347299999999,
+          "height": 8.999,
+          "fontSize": 8.999,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": "",
+          "x": 81.648,
+          "y": 615.024,
+          "fontName": "g_d0_f1",
+          "width": 0,
+          "height": 0,
+          "fontSize": 0,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": "Peoria, IL 22222",
+          "x": 81.648,
+          "y": 615.024,
+          "fontName": "g_d0_f1",
+          "width": 81.989889,
+          "height": 8.999,
+          "fontSize": 8.999,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": "",
+          "x": 24.048,
+          "y": 676.296,
+          "fontName": "g_d0_f1",
+          "width": 0,
+          "height": 0,
+          "fontSize": 0,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": "DIRECT DEPOSIT VOUCHER",
+          "x": 24.048,
+          "y": 676.296,
+          "fontName": "g_d0_f1",
+          "width": 117.481945,
+          "height": 8.999,
+          "fontSize": 8.999,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": "",
+          "x": 382.608,
+          "y": 753.048,
+          "fontName": "g_d0_f1",
+          "width": 0,
+          "height": 0,
+          "fontSize": 0,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": "Direct Deposit Advice",
+          "x": 382.608,
+          "y": 753.048,
+          "fontName": "g_d0_f1",
+          "width": 89.97100200000001,
+          "height": 9.999,
+          "fontSize": 9.999,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": "",
+          "x": 382.68,
+          "y": 731.232,
+          "fontName": "g_d0_f3",
+          "width": 0,
+          "height": 0,
+          "fontSize": 0,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": "Check Date",
+          "x": 382.68,
+          "y": 731.232,
+          "fontName": "g_d0_f3",
+          "width": 44.73402900000001,
+          "height": 8.999,
+          "fontSize": 8.999,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": " ",
+          "x": 427.4140290000001,
+          "y": 731.232,
+          "fontName": "g_d0_f3",
+          "width": 90.98597099999989,
+          "height": 0,
+          "fontSize": 0,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": "Voucher Number",
+          "x": 518.4,
+          "y": 731.232,
+          "fontName": "g_d0_f3",
+          "width": 67.23152899999995,
+          "height": 8.999,
+          "fontSize": 8.999,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": "",
+          "x": 382.68,
+          "y": 719.28,
+          "fontName": "g_d0_f1",
+          "width": 0,
+          "height": 0,
+          "fontSize": 0,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": "March 21, 2025",
+          "x": 382.68,
+          "y": 719.28,
+          "fontName": "g_d0_f1",
+          "width": 61.73314,
+          "height": 8.999,
+          "fontSize": 8.999,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": " ",
+          "x": 444.41314000000017,
+          "y": 719.28,
+          "fontName": "g_d0_f1",
+          "width": 118.7708599999998,
+          "height": 0,
+          "fontSize": 0,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": "123",
+          "x": 563.184,
+          "y": 719.28,
+          "fontName": "g_d0_f1",
+          "width": 22.497500000000002,
+          "height": 8.999,
+          "fontSize": 8.999,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": "",
+          "x": 41.976,
+          "y": 763.2,
+          "fontName": "g_d0_f3",
+          "width": 0,
+          "height": 0,
+          "fontSize": 0,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": "NoName Inc.",
+          "x": 41.976,
+          "y": 763.2,
+          "fontName": "g_d0_f3",
+          "width": 130.345137,
+          "height": 11.999,
+          "fontSize": 11.999,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": "",
+          "x": 41.976,
+          "y": 753.048,
+          "fontName": "g_d0_f1",
+          "width": 0,
+          "height": 0,
+          "fontSize": 0,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": "123 Main Street",
+          "x": 41.976,
+          "y": 753.048,
+          "fontName": "g_d0_f1",
+          "width": 49.43505600000001,
+          "height": 9.999,
+          "fontSize": 9.999,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": "",
+          "x": 41.976,
+          "y": 741.096,
+          "fontName": "g_d0_f1",
+          "width": 0,
+          "height": 0,
+          "fontSize": 0,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": "PO BOX 123321",
+          "x": 41.976,
+          "y": 741.096,
+          "fontName": "g_d0_f1",
+          "width": 68.883111,
+          "height": 9.999,
+          "fontSize": 9.999,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": "",
+          "x": 41.976,
+          "y": 729.144,
+          "fontName": "g_d0_f1",
+          "width": 0,
+          "height": 0,
+          "fontSize": 0,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": "Peoria, IL 55555",
+          "x": 41.976,
+          "y": 729.144,
+          "fontName": "g_d0_f1",
+          "width": 88.321167,
+          "height": 9.999,
+          "fontSize": 9.999,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": "",
+          "x": 159.984,
+          "y": 553.752,
+          "fontName": "g_d0_f2",
+          "width": 0,
+          "height": 0,
+          "fontSize": 0,
+          "styleFamily": "sans-serif",
+          "isBold": false
+        },
+        {
+          "str": "Non Negotiable - This is not a check - Non Negotiable",
+          "x": 159.984,
+          "y": 553.752,
+          "fontName": "g_d0_f2",
+          "width": 304.70260599999983,
+          "height": 11.999,
+          "fontSize": 11.999,
+          "styleFamily": "sans-serif",
+          "isBold": false
+        },
+        {
+          "str": "",
+          "x": 242.064,
+          "y": 525.888,
+          "fontName": "g_d0_f3",
+          "width": 0,
+          "height": 0,
+          "fontSize": 0,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": "NoName Inc.",
+          "x": 242.064,
+          "y": 525.888,
+          "fontName": "g_d0_f3",
+          "width": 119.482137,
+          "height": 10.999,
+          "fontSize": 10.999,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": "",
+          "x": 29.952,
+          "y": 512.928,
+          "fontName": "g_d0_f3",
+          "width": 0,
+          "height": 0,
+          "fontSize": 0,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": "John Doe",
+          "x": 29.952,
+          "y": 512.928,
+          "fontName": "g_d0_f3",
+          "width": 60.823917,
+          "height": 9.999,
+          "fontSize": 9.999,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": " ",
+          "x": 90.77591699999999,
+          "y": 512.928,
+          "fontName": "g_d0_f3",
+          "width": 398.248083,
+          "height": 0,
+          "fontSize": 0,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": "Earnings Statement",
+          "x": 489.024,
+          "y": 512.928,
+          "fontName": "g_d0_f3",
+          "width": 84.71152799999994,
+          "height": 9.999,
+          "fontSize": 9.999,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": "",
+          "x": 442.368,
+          "y": 500.76,
+          "fontName": "g_d0_f1",
+          "width": 0,
+          "height": 0,
+          "fontSize": 0,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": "Voucher Number",
+          "x": 442.368,
+          "y": 500.76,
+          "fontName": "g_d0_f1",
+          "width": 55.75302999999999,
+          "height": 7.999,
+          "fontSize": 7.999,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": " ",
+          "x": 498.1210300000001,
+          "y": 500.76,
+          "fontName": "g_d0_f1",
+          "width": 55.48696999999987,
+          "height": 0,
+          "fontSize": 0,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": "123",
+          "x": 553.608,
+          "y": 500.76,
+          "fontName": "g_d0_f3",
+          "width": 19.997499999999995,
+          "height": 7.999,
+          "fontSize": 7.999,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": "",
+          "x": 442.368,
+          "y": 492.12,
+          "fontName": "g_d0_f1",
+          "width": 0,
+          "height": 0,
+          "fontSize": 0,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": "Net Pay",
+          "x": 442.368,
+          "y": 492.12,
+          "fontName": "g_d0_f1",
+          "width": 25.548806,
+          "height": 7.999,
+          "fontSize": 7.999,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": " ",
+          "x": 467.91680600000007,
+          "y": 492.12,
+          "fontName": "g_d0_f1",
+          "width": 77.69919399999992,
+          "height": 0,
+          "fontSize": 0,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": "6,220.00",
+          "x": 545.616,
+          "y": 492.12,
+          "fontName": "g_d0_f3",
+          "width": 27.99649999999999,
+          "height": 7.999,
+          "fontSize": 7.999,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": "",
+          "x": 442.368,
+          "y": 483.48,
+          "fontName": "g_d0_f1",
+          "width": 0,
+          "height": 0,
+          "fontSize": 0,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": "Total Hours Worked",
+          "x": 442.368,
+          "y": 483.48,
+          "fontName": "g_d0_f1",
+          "width": 66.19972399999999,
+          "height": 7.999,
+          "fontSize": 7.999,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": " ",
+          "x": 508.56772400000006,
+          "y": 483.48,
+          "fontName": "g_d0_f1",
+          "width": 51.088275999999894,
+          "height": 0,
+          "fontSize": 0,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": "0.00",
+          "x": 559.656,
+          "y": 483.48,
+          "fontName": "g_d0_f3",
+          "width": 13.998249999999997,
+          "height": 7.999,
+          "fontSize": 7.999,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": "",
+          "x": 30.024,
+          "y": 500.76,
+          "fontName": "g_d0_f1",
+          "width": 0,
+          "height": 0,
+          "fontSize": 0,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": "Employee ID",
+          "x": 30.024,
+          "y": 500.76,
+          "fontName": "g_d0_f1",
+          "width": 42.87463999999999,
+          "height": 7.999,
+          "fontSize": 7.999,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": " ",
+          "x": 72.89864,
+          "y": 500.76,
+          "fontName": "g_d0_f1",
+          "width": 42.445359999999994,
+          "height": 0,
+          "fontSize": 0,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": "500",
+          "x": 115.344,
+          "y": 500.76,
+          "fontName": "g_d0_f3",
+          "width": 27.99649999999999,
+          "height": 7.999,
+          "fontSize": 7.999,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": " ",
+          "x": 143.34050000000002,
+          "y": 500.76,
+          "fontName": "g_d0_f3",
+          "width": 12.611499999999978,
+          "height": 0,
+          "fontSize": 0,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": "Fed Taxable Income",
+          "x": 155.952,
+          "y": 500.76,
+          "fontName": "g_d0_f1",
+          "width": 65.75178,
+          "height": 7.999,
+          "fontSize": 7.999,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": " ",
+          "x": 221.7037800000001,
+          "y": 500.76,
+          "fontName": "g_d0_f1",
+          "width": 31.52021999999988,
+          "height": 0,
+          "fontSize": 0,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": "1,840.00",
+          "x": 253.224,
+          "y": 500.76,
+          "fontName": "g_d0_f3",
+          "width": 27.99649999999999,
+          "height": 7.999,
+          "fontSize": 7.999,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": " ",
+          "x": 281.2205000000001,
+          "y": 500.76,
+          "fontName": "g_d0_f3",
+          "width": 12.179499999999905,
+          "height": 0,
+          "fontSize": 0,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": "Check Date",
+          "x": 293.4,
+          "y": 500.76,
+          "fontName": "g_d0_f1",
+          "width": 37.539307,
+          "height": 7.999,
+          "fontSize": 7.999,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": " ",
+          "x": 330.93930700000004,
+          "y": 500.76,
+          "fontName": "g_d0_f1",
+          "width": 22.220692999999983,
+          "height": 0,
+          "fontSize": 0,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": "March 21, 2025",
+          "x": 353.16,
+          "y": 500.76,
+          "fontName": "g_d0_f3",
+          "width": 58.44069399999999,
+          "height": 7.999,
+          "fontSize": 7.999,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": "",
+          "x": 30.024,
+          "y": 491.688,
+          "fontName": "g_d0_f1",
+          "width": 0,
+          "height": 0,
+          "fontSize": 0,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": "Location",
+          "x": 30.024,
+          "y": 491.688,
+          "fontName": "g_d0_f1",
+          "width": 28.436444999999992,
+          "height": 7.999,
+          "fontSize": 7.999,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": " ",
+          "x": 58.46044499999999,
+          "y": 491.688,
+          "fontName": "g_d0_f1",
+          "width": 27.14755500000001,
+          "height": 0,
+          "fontSize": 0,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": "HQ1",
+          "x": 85.608,
+          "y": 491.688,
+          "fontName": "g_d0_f3",
+          "width": 57.76877799999998,
+          "height": 7.999,
+          "fontSize": 7.999,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": " ",
+          "x": 143.376778,
+          "y": 491.688,
+          "fontName": "g_d0_f3",
+          "width": 12.575221999999997,
+          "height": 0,
+          "fontSize": 0,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": "Fed Filing Status",
+          "x": 155.952,
+          "y": 491.688,
+          "fontName": "g_d0_f1",
+          "width": 54.673165,
+          "height": 7.999,
+          "fontSize": 7.999,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": " ",
+          "x": 210.6251650000001,
+          "y": 491.688,
+          "fontName": "g_d0_f1",
+          "width": 43.606834999999904,
+          "height": 0,
+          "fontSize": 0,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": "S+ $120",
+          "x": 254.232,
+          "y": 491.688,
+          "fontName": "g_d0_f3",
+          "width": 27.004624,
+          "height": 7.999,
+          "fontSize": 7.999,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": " ",
+          "x": 281.23662400000006,
+          "y": 491.688,
+          "fontName": "g_d0_f3",
+          "width": 12.163375999999914,
+          "height": 0,
+          "fontSize": 0,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": "Period Beginning",
+          "x": 293.4,
+          "y": 491.688,
+          "fontName": "g_d0_f1",
+          "width": 56.21697199999999,
+          "height": 7.999,
+          "fontSize": 7.999,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": " ",
+          "x": 349.6169720000001,
+          "y": 491.688,
+          "fontName": "g_d0_f1",
+          "width": 3.5430279999999357,
+          "height": 0,
+          "fontSize": 0,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": "March 1, 2025",
+          "x": 353.16,
+          "y": 491.688,
+          "fontName": "g_d0_f3",
+          "width": 64.63991899999999,
+          "height": 7.999,
+          "fontSize": 7.999,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": "",
+          "x": 30.024,
+          "y": 482.616,
+          "fontName": "g_d0_f1",
+          "width": 0,
+          "height": 0,
+          "fontSize": 0,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": "Salary",
+          "x": 30.024,
+          "y": 482.616,
+          "fontName": "g_d0_f1",
+          "width": 20.437444999999997,
+          "height": 7.999,
+          "fontSize": 7.999,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": " ",
+          "x": 50.46144499999999,
+          "y": 482.616,
+          "fontName": "g_d0_f1",
+          "width": 60.92255500000001,
+          "height": 0,
+          "fontSize": 0,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": "$2,410.00",
+          "x": 111.384,
+          "y": 482.616,
+          "fontName": "g_d0_f3",
+          "width": 31.995999999999988,
+          "height": 7.999,
+          "fontSize": 7.999,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": " ",
+          "x": 143.38000000000005,
+          "y": 482.616,
+          "fontName": "g_d0_f3",
+          "width": 12.571999999999946,
+          "height": 0,
+          "fontSize": 0,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": "State Filing Status",
+          "x": 155.952,
+          "y": 482.616,
+          "fontName": "g_d0_f1",
+          "width": 58.672664999999995,
+          "height": 7.999,
+          "fontSize": 7.999,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": " ",
+          "x": 214.6246650000001,
+          "y": 482.616,
+          "fontName": "g_d0_f1",
+          "width": 55.5193349999999,
+          "height": 0,
+          "fontSize": 0,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": "S-0",
+          "x": 270.144,
+          "y": 482.616,
+          "fontName": "g_d0_f3",
+          "width": 11.110610999999999,
+          "height": 7.999,
+          "fontSize": 7.999,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": " ",
+          "x": 281.254611,
+          "y": 482.616,
+          "fontName": "g_d0_f3",
+          "width": 12.145388999999966,
+          "height": 0,
+          "fontSize": 0,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": "Period Ending",
+          "x": 293.4,
+          "y": 482.616,
+          "fontName": "g_d0_f1",
+          "width": 45.994249999999994,
+          "height": 7.999,
+          "fontSize": 7.999,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": " ",
+          "x": 339.39425000000006,
+          "y": 482.616,
+          "fontName": "g_d0_f1",
+          "width": 13.765749999999969,
+          "height": 0,
+          "fontSize": 0,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": "March 14, 2025",
+          "x": 353.16,
+          "y": 482.616,
+          "fontName": "g_d0_f3",
+          "width": 54.441193999999996,
+          "height": 7.999,
+          "fontSize": 7.999,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": "",
+          "x": 30.024,
+          "y": 349.92,
+          "fontName": "g_d0_f3",
+          "width": 0,
+          "height": 0,
+          "fontSize": 0,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": "Taxes",
+          "x": 30.024,
+          "y": 349.92,
+          "fontName": "g_d0_f3",
+          "width": 19.9975,
+          "height": 7.999,
+          "fontSize": 7.999,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": " ",
+          "x": 50.02149999999999,
+          "y": 349.92,
+          "fontName": "g_d0_f3",
+          "width": 166.48250000000002,
+          "height": 0,
+          "fontSize": 0,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": "Amount",
+          "x": 216.504,
+          "y": 349.92,
+          "fontName": "g_d0_f3",
+          "width": 27.9965,
+          "height": 7.999,
+          "fontSize": 7.999,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": " ",
+          "x": 244.50049999999996,
+          "y": 349.92,
+          "fontName": "g_d0_f3",
+          "width": 31.331500000000034,
+          "height": 0,
+          "fontSize": 0,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": "YTD",
+          "x": 275.832,
+          "y": 349.92,
+          "fontName": "g_d0_f3",
+          "width": 16.885889,
+          "height": 7.999,
+          "fontSize": 7.999,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": "",
+          "x": 30.024,
+          "y": 340.92,
+          "fontName": "g_d0_f1",
+          "width": 0,
+          "height": 0,
+          "fontSize": 0,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": "CA",
+          "x": 30.024,
+          "y": 340.92,
+          "fontName": "g_d0_f1",
+          "width": 11.110610999999999,
+          "height": 7.999,
+          "fontSize": 7.999,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": " ",
+          "x": 41.134611,
+          "y": 340.92,
+          "fontName": "g_d0_f1",
+          "width": 181.34538899999998,
+          "height": 0,
+          "fontSize": 0,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": "210.00",
+          "x": 222.48,
+          "y": 340.92,
+          "fontName": "g_d0_f1",
+          "width": 21.997249999999994,
+          "height": 7.999,
+          "fontSize": 7.999,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": " ",
+          "x": 244.47725000000005,
+          "y": 340.92,
+          "fontName": "g_d0_f1",
+          "width": 26.242749999999972,
+          "height": 0,
+          "fontSize": 0,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": "630.00",
+          "x": 270.72,
+          "y": 340.92,
+          "fontName": "g_d0_f1",
+          "width": 21.997249999999994,
+          "height": 7.999,
+          "fontSize": 7.999,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": "",
+          "x": 30.024,
+          "y": 331.92,
+          "fontName": "g_d0_f1",
+          "width": 0,
+          "height": 0,
+          "fontSize": 0,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": "CASDI-E",
+          "x": 30.024,
+          "y": 331.92,
+          "fontName": "g_d0_f1",
+          "width": 31.548056,
+          "height": 7.999,
+          "fontSize": 7.999,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": " ",
+          "x": 61.57205599999999,
+          "y": 331.92,
+          "fontName": "g_d0_f1",
+          "width": 164.93994400000003,
+          "height": 0,
+          "fontSize": 0,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": "220.00",
+          "x": 226.512,
+          "y": 331.92,
+          "fontName": "g_d0_f1",
+          "width": 17.997749999999996,
+          "height": 7.999,
+          "fontSize": 7.999,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": " ",
+          "x": 244.50975000000005,
+          "y": 331.92,
+          "fontName": "g_d0_f1",
+          "width": 30.242249999999956,
+          "height": 0,
+          "fontSize": 0,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": "660.00",
+          "x": 274.752,
+          "y": 331.92,
+          "fontName": "g_d0_f1",
+          "width": 17.997749999999996,
+          "height": 7.999,
+          "fontSize": 7.999,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": "",
+          "x": 30.024,
+          "y": 322.92,
+          "fontName": "g_d0_f1",
+          "width": 0,
+          "height": 0,
+          "fontSize": 0,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": "FITW",
+          "x": 30.024,
+          "y": 322.92,
+          "fontName": "g_d0_f1",
+          "width": 19.549556,
+          "height": 7.999,
+          "fontSize": 7.999,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": " ",
+          "x": 49.573555999999996,
+          "y": 322.92,
+          "fontName": "g_d0_f1",
+          "width": 166.930444,
+          "height": 0,
+          "fontSize": 0,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": "230.00",
+          "x": 216.504,
+          "y": 322.92,
+          "fontName": "g_d0_f1",
+          "width": 27.99649999999999,
+          "height": 7.999,
+          "fontSize": 7.999,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": " ",
+          "x": 244.50050000000007,
+          "y": 322.92,
+          "fontName": "g_d0_f1",
+          "width": 20.243499999999955,
+          "height": 0,
+          "fontSize": 0,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": "690.00",
+          "x": 264.744,
+          "y": 322.92,
+          "fontName": "g_d0_f1",
+          "width": 27.99649999999999,
+          "height": 7.999,
+          "fontSize": 7.999,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": "",
+          "x": 30.024,
+          "y": 313.92,
+          "fontName": "g_d0_f1",
+          "width": 0,
+          "height": 0,
+          "fontSize": 0,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": "MED",
+          "x": 30.024,
+          "y": 313.92,
+          "fontName": "g_d0_f1",
+          "width": 17.773778,
+          "height": 7.999,
+          "fontSize": 7.999,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": " ",
+          "x": 47.797778,
+          "y": 313.92,
+          "fontName": "g_d0_f1",
+          "width": 174.682222,
+          "height": 0,
+          "fontSize": 0,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": "240.00",
+          "x": 222.48,
+          "y": 313.92,
+          "fontName": "g_d0_f1",
+          "width": 21.997249999999994,
+          "height": 7.999,
+          "fontSize": 7.999,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": " ",
+          "x": 244.47725000000005,
+          "y": 313.92,
+          "fontName": "g_d0_f1",
+          "width": 26.242749999999972,
+          "height": 0,
+          "fontSize": 0,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": "720.00",
+          "x": 270.72,
+          "y": 313.92,
+          "fontName": "g_d0_f1",
+          "width": 21.997249999999994,
+          "height": 7.999,
+          "fontSize": 7.999,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": "",
+          "x": 30.024,
+          "y": 304.92,
+          "fontName": "g_d0_f1",
+          "width": 0,
+          "height": 0,
+          "fontSize": 0,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": "SS",
+          "x": 30.024,
+          "y": 304.92,
+          "fontName": "g_d0_f1",
+          "width": 8.894888,
+          "height": 7.999,
+          "fontSize": 7.999,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": " ",
+          "x": 38.918887999999995,
+          "y": 304.92,
+          "fontName": "g_d0_f1",
+          "width": 183.56111199999998,
+          "height": 0,
+          "fontSize": 0,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": "250.00",
+          "x": 222.48,
+          "y": 304.92,
+          "fontName": "g_d0_f1",
+          "width": 21.997249999999994,
+          "height": 7.999,
+          "fontSize": 7.999,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": " ",
+          "x": 244.47725000000005,
+          "y": 304.92,
+          "fontName": "g_d0_f1",
+          "width": 26.242749999999972,
+          "height": 0,
+          "fontSize": 0,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": "750.00",
+          "x": 270.72,
+          "y": 304.92,
+          "fontName": "g_d0_f1",
+          "width": 21.997249999999994,
+          "height": 7.999,
+          "fontSize": 7.999,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": "",
+          "x": 29.952,
+          "y": 296.064,
+          "fontName": "g_d0_f3",
+          "width": 0,
+          "height": 0,
+          "fontSize": 0,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": "Taxes",
+          "x": 29.952,
+          "y": 296.064,
+          "fontName": "g_d0_f3",
+          "width": 19.9975,
+          "height": 7.999,
+          "fontSize": 7.999,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": " ",
+          "x": 49.94949999999999,
+          "y": 296.064,
+          "fontName": "g_d0_f3",
+          "width": 166.5545,
+          "height": 0,
+          "fontSize": 0,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": "1,150.00",
+          "x": 216.504,
+          "y": 296.064,
+          "fontName": "g_d0_f3",
+          "width": 27.99649999999999,
+          "height": 7.999,
+          "fontSize": 7.999,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": " ",
+          "x": 244.50050000000007,
+          "y": 296.064,
+          "fontName": "g_d0_f3",
+          "width": 20.387499999999903,
+          "height": 0,
+          "fontSize": 0,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": "3,450.00",
+          "x": 264.888,
+          "y": 296.064,
+          "fontName": "g_d0_f3",
+          "width": 27.99649999999999,
+          "height": 7.999,
+          "fontSize": 7.999,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": "",
+          "x": 30.024,
+          "y": 447.912,
+          "fontName": "g_d0_f3",
+          "width": 0,
+          "height": 0,
+          "fontSize": 0,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": "Earnings",
+          "x": 30.024,
+          "y": 447.912,
+          "fontName": "g_d0_f3",
+          "width": 31.116109999999995,
+          "height": 7.999,
+          "fontSize": 7.999,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": " ",
+          "x": 61.140109999999986,
+          "y": 447.912,
+          "fontName": "g_d0_f3",
+          "width": 28.427890000000012,
+          "height": 0,
+          "fontSize": 0,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": "Rate",
+          "x": 89.568,
+          "y": 447.912,
+          "fontName": "g_d0_f3",
+          "width": 15.990000999999998,
+          "height": 7.999,
+          "fontSize": 7.999,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": " ",
+          "x": 105.558001,
+          "y": 447.912,
+          "fontName": "g_d0_f3",
+          "width": 34.48199899999999,
+          "height": 0,
+          "fontSize": 0,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": "Hours",
+          "x": 140.04,
+          "y": 447.912,
+          "fontName": "g_d0_f3",
+          "width": 21.333333,
+          "height": 7.999,
+          "fontSize": 7.999,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": " ",
+          "x": 161.373333,
+          "y": 447.912,
+          "fontName": "g_d0_f3",
+          "width": 15.746667000000002,
+          "height": 0,
+          "fontSize": 0,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": "Amount",
+          "x": 177.12,
+          "y": 447.912,
+          "fontName": "g_d0_f3",
+          "width": 27.9965,
+          "height": 7.999,
+          "fontSize": 7.999,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": " ",
+          "x": 205.11649999999997,
+          "y": 447.912,
+          "fontName": "g_d0_f3",
+          "width": 70.78750000000002,
+          "height": 0,
+          "fontSize": 0,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": "YTD",
+          "x": 275.904,
+          "y": 447.912,
+          "fontName": "g_d0_f3",
+          "width": 16.885889,
+          "height": 7.999,
+          "fontSize": 7.999,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": "",
+          "x": 30.024,
+          "y": 438.912,
+          "fontName": "g_d0_f1",
+          "width": 0,
+          "height": 0,
+          "fontSize": 0,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": "ER Cost of",
+          "x": 30.024,
+          "y": 438.912,
+          "fontName": "g_d0_f1",
+          "width": 35.55555499999999,
+          "height": 7.999,
+          "fontSize": 7.999,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": " ",
+          "x": 65.57955499999998,
+          "y": 438.912,
+          "fontName": "g_d0_f1",
+          "width": 81.804445,
+          "height": 0,
+          "fontSize": 0,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": "0.00",
+          "x": 147.384,
+          "y": 438.912,
+          "fontName": "g_d0_f1",
+          "width": 13.998249999999997,
+          "height": 7.999,
+          "fontSize": 7.999,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": " ",
+          "x": 161.38225000000003,
+          "y": 438.912,
+          "fontName": "g_d0_f1",
+          "width": 25.74574999999996,
+          "height": 0,
+          "fontSize": 0,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": "510.00",
+          "x": 187.128,
+          "y": 438.912,
+          "fontName": "g_d0_f1",
+          "width": 17.997749999999996,
+          "height": 7.999,
+          "fontSize": 7.999,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": " ",
+          "x": 205.12575000000004,
+          "y": 438.912,
+          "fontName": "g_d0_f1",
+          "width": 69.69824999999997,
+          "height": 0,
+          "fontSize": 0,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": "1,530.00",
+          "x": 274.824,
+          "y": 438.912,
+          "fontName": "g_d0_f1",
+          "width": 17.997749999999996,
+          "height": 7.999,
+          "fontSize": 7.999,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": "",
+          "x": 30.024,
+          "y": 429.912,
+          "fontName": "g_d0_f1",
+          "width": 0,
+          "height": 0,
+          "fontSize": 0,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": "ER Cost of",
+          "x": 30.024,
+          "y": 429.912,
+          "fontName": "g_d0_f1",
+          "width": 35.55555499999999,
+          "height": 7.999,
+          "fontSize": 7.999,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": " ",
+          "x": 65.57955499999998,
+          "y": 429.912,
+          "fontName": "g_d0_f1",
+          "width": 81.804445,
+          "height": 0,
+          "fontSize": 0,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": "0.00",
+          "x": 147.384,
+          "y": 429.912,
+          "fontName": "g_d0_f1",
+          "width": 13.998249999999997,
+          "height": 7.999,
+          "fontSize": 7.999,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": " ",
+          "x": 161.38225000000003,
+          "y": 429.912,
+          "fontName": "g_d0_f1",
+          "width": 29.77774999999997,
+          "height": 0,
+          "fontSize": 0,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": "520.00",
+          "x": 191.16,
+          "y": 429.912,
+          "fontName": "g_d0_f1",
+          "width": 13.998249999999997,
+          "height": 7.999,
+          "fontSize": 7.999,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": " ",
+          "x": 205.15825000000004,
+          "y": 429.912,
+          "fontName": "g_d0_f1",
+          "width": 73.69774999999996,
+          "height": 0,
+          "fontSize": 0,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": "1,560.00",
+          "x": 278.856,
+          "y": 429.912,
+          "fontName": "g_d0_f1",
+          "width": 13.998249999999997,
+          "height": 7.999,
+          "fontSize": 7.999,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": "",
+          "x": 30.024,
+          "y": 420.912,
+          "fontName": "g_d0_f1",
+          "width": 0,
+          "height": 0,
+          "fontSize": 0,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": "ER Cost of",
+          "x": 30.024,
+          "y": 420.912,
+          "fontName": "g_d0_f1",
+          "width": 35.55555499999999,
+          "height": 7.999,
+          "fontSize": 7.999,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": " ",
+          "x": 65.57955499999998,
+          "y": 420.912,
+          "fontName": "g_d0_f1",
+          "width": 81.804445,
+          "height": 0,
+          "fontSize": 0,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": "0.00",
+          "x": 147.384,
+          "y": 420.912,
+          "fontName": "g_d0_f1",
+          "width": 13.998249999999997,
+          "height": 7.999,
+          "fontSize": 7.999,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": " ",
+          "x": 161.38225000000003,
+          "y": 420.912,
+          "fontName": "g_d0_f1",
+          "width": 21.713749999999976,
+          "height": 0,
+          "fontSize": 0,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": "530.00",
+          "x": 183.096,
+          "y": 420.912,
+          "fontName": "g_d0_f1",
+          "width": 21.997249999999994,
+          "height": 7.999,
+          "fontSize": 7.999,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": " ",
+          "x": 205.09325000000007,
+          "y": 420.912,
+          "fontName": "g_d0_f1",
+          "width": 65.6987499999999,
+          "height": 0,
+          "fontSize": 0,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": "1,590.00",
+          "x": 270.792,
+          "y": 420.912,
+          "fontName": "g_d0_f1",
+          "width": 21.997249999999994,
+          "height": 7.999,
+          "fontSize": 7.999,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": "",
+          "x": 30.024,
+          "y": 411.912,
+          "fontName": "g_d0_f1",
+          "width": 0,
+          "height": 0,
+          "fontSize": 0,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": "ER Cost of",
+          "x": 30.024,
+          "y": 411.912,
+          "fontName": "g_d0_f1",
+          "width": 35.55555499999999,
+          "height": 7.999,
+          "fontSize": 7.999,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": " ",
+          "x": 65.57955499999998,
+          "y": 411.912,
+          "fontName": "g_d0_f1",
+          "width": 81.804445,
+          "height": 0,
+          "fontSize": 0,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": "0.00",
+          "x": 147.384,
+          "y": 411.912,
+          "fontName": "g_d0_f1",
+          "width": 13.998249999999997,
+          "height": 7.999,
+          "fontSize": 7.999,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": " ",
+          "x": 161.38225000000003,
+          "y": 411.912,
+          "fontName": "g_d0_f1",
+          "width": 29.77774999999997,
+          "height": 0,
+          "fontSize": 0,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": "540.00",
+          "x": 191.16,
+          "y": 411.912,
+          "fontName": "g_d0_f1",
+          "width": 13.998249999999997,
+          "height": 7.999,
+          "fontSize": 7.999,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": " ",
+          "x": 205.15825000000004,
+          "y": 411.912,
+          "fontName": "g_d0_f1",
+          "width": 73.69774999999996,
+          "height": 0,
+          "fontSize": 0,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": "1,620.00",
+          "x": 278.856,
+          "y": 411.912,
+          "fontName": "g_d0_f1",
+          "width": 13.998249999999997,
+          "height": 7.999,
+          "fontSize": 7.999,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": "",
+          "x": 30.024,
+          "y": 402.912,
+          "fontName": "g_d0_f1",
+          "width": 0,
+          "height": 0,
+          "fontSize": 0,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": "ER Cost of",
+          "x": 30.024,
+          "y": 402.912,
+          "fontName": "g_d0_f1",
+          "width": 35.55555499999999,
+          "height": 7.999,
+          "fontSize": 7.999,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": " ",
+          "x": 65.57955499999998,
+          "y": 402.912,
+          "fontName": "g_d0_f1",
+          "width": 81.804445,
+          "height": 0,
+          "fontSize": 0,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": "0.00",
+          "x": 147.384,
+          "y": 402.912,
+          "fontName": "g_d0_f1",
+          "width": 13.998249999999997,
+          "height": 7.999,
+          "fontSize": 7.999,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": " ",
+          "x": 161.38225000000003,
+          "y": 402.912,
+          "fontName": "g_d0_f1",
+          "width": 29.77774999999997,
+          "height": 0,
+          "fontSize": 0,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": "550.00",
+          "x": 191.16,
+          "y": 402.912,
+          "fontName": "g_d0_f1",
+          "width": 13.998249999999997,
+          "height": 7.999,
+          "fontSize": 7.999,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": " ",
+          "x": 205.15825000000004,
+          "y": 402.912,
+          "fontName": "g_d0_f1",
+          "width": 73.69774999999996,
+          "height": 0,
+          "fontSize": 0,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": "1,650.00",
+          "x": 278.856,
+          "y": 402.912,
+          "fontName": "g_d0_f1",
+          "width": 13.998249999999997,
+          "height": 7.999,
+          "fontSize": 7.999,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": "",
+          "x": 30.024,
+          "y": 393.912,
+          "fontName": "g_d0_f1",
+          "width": 0,
+          "height": 0,
+          "fontSize": 0,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": "GROUP TE",
+          "x": 30.024,
+          "y": 393.912,
+          "fontName": "g_d0_f1",
+          "width": 38.883139,
+          "height": 7.999,
+          "fontSize": 7.999,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": " ",
+          "x": 68.907139,
+          "y": 393.912,
+          "fontName": "g_d0_f1",
+          "width": 78.47686099999999,
+          "height": 0,
+          "fontSize": 0,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": "0.00",
+          "x": 147.384,
+          "y": 393.912,
+          "fontName": "g_d0_f1",
+          "width": 13.998249999999997,
+          "height": 7.999,
+          "fontSize": 7.999,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": " ",
+          "x": 161.38225000000003,
+          "y": 393.912,
+          "fontName": "g_d0_f1",
+          "width": 25.74574999999996,
+          "height": 0,
+          "fontSize": 0,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": "560.00",
+          "x": 187.128,
+          "y": 393.912,
+          "fontName": "g_d0_f1",
+          "width": 17.997749999999996,
+          "height": 7.999,
+          "fontSize": 7.999,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": " ",
+          "x": 205.12575000000004,
+          "y": 393.912,
+          "fontName": "g_d0_f1",
+          "width": 69.69824999999997,
+          "height": 0,
+          "fontSize": 0,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": "1,680.00",
+          "x": 274.824,
+          "y": 393.912,
+          "fontName": "g_d0_f1",
+          "width": 17.997749999999996,
+          "height": 7.999,
+          "fontSize": 7.999,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": "",
+          "x": 30.024,
+          "y": 384.912,
+          "fontName": "g_d0_f1",
+          "width": 0,
+          "height": 0,
+          "fontSize": 0,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": "Holiday Me",
+          "x": 30.024,
+          "y": 384.912,
+          "fontName": "g_d0_f1",
+          "width": 38.43519499999999,
+          "height": 7.999,
+          "fontSize": 7.999,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": " ",
+          "x": 68.459195,
+          "y": 384.912,
+          "fontName": "g_d0_f1",
+          "width": 11.100805000000008,
+          "height": 0,
+          "fontSize": 0,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": "100.0000",
+          "x": 79.56,
+          "y": 384.912,
+          "fontName": "g_d0_f1",
+          "width": 25.99674999999999,
+          "height": 7.999,
+          "fontSize": 7.999,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": " ",
+          "x": 105.55675,
+          "y": 384.912,
+          "fontName": "g_d0_f1",
+          "width": 37.79525000000001,
+          "height": 0,
+          "fontSize": 0,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": "24.00",
+          "x": 143.352,
+          "y": 384.912,
+          "fontName": "g_d0_f1",
+          "width": 17.997749999999996,
+          "height": 7.999,
+          "fontSize": 7.999,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": " ",
+          "x": 161.34975000000006,
+          "y": 384.912,
+          "fontName": "g_d0_f1",
+          "width": 15.770249999999947,
+          "height": 0,
+          "fontSize": 0,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": "2,400.00",
+          "x": 177.12,
+          "y": 384.912,
+          "fontName": "g_d0_f1",
+          "width": 27.99649999999999,
+          "height": 7.999,
+          "fontSize": 7.999,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": " ",
+          "x": 205.1165000000001,
+          "y": 384.912,
+          "fontName": "g_d0_f1",
+          "width": 59.69949999999989,
+          "height": 0,
+          "fontSize": 0,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": "7,200.00",
+          "x": 264.816,
+          "y": 384.912,
+          "fontName": "g_d0_f1",
+          "width": 27.99649999999999,
+          "height": 7.999,
+          "fontSize": 7.999,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": "",
+          "x": 30.024,
+          "y": 375.912,
+          "fontName": "g_d0_f1",
+          "width": 0,
+          "height": 0,
+          "fontSize": 0,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": "Sick",
+          "x": 30.024,
+          "y": 375.912,
+          "fontName": "g_d0_f1",
+          "width": 14.222221999999999,
+          "height": 7.999,
+          "fontSize": 7.999,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": " ",
+          "x": 44.246221999999996,
+          "y": 375.912,
+          "fontName": "g_d0_f1",
+          "width": 99.10577800000002,
+          "height": 0,
+          "fontSize": 0,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": "80.00",
+          "x": 143.352,
+          "y": 375.912,
+          "fontName": "g_d0_f1",
+          "width": 17.997749999999996,
+          "height": 7.999,
+          "fontSize": 7.999,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": " ",
+          "x": 161.34975000000006,
+          "y": 375.912,
+          "fontName": "g_d0_f1",
+          "width": 15.770249999999947,
+          "height": 0,
+          "fontSize": 0,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": "2,410.00",
+          "x": 177.12,
+          "y": 375.912,
+          "fontName": "g_d0_f1",
+          "width": 27.99649999999999,
+          "height": 7.999,
+          "fontSize": 7.999,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": " ",
+          "x": 205.1165000000001,
+          "y": 375.912,
+          "fontName": "g_d0_f1",
+          "width": 59.69949999999989,
+          "height": 0,
+          "fontSize": 0,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": "7,230.00",
+          "x": 264.816,
+          "y": 375.912,
+          "fontName": "g_d0_f1",
+          "width": 27.99649999999999,
+          "height": 7.999,
+          "fontSize": 7.999,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": "",
+          "x": 30.024,
+          "y": 366.912,
+          "fontName": "g_d0_f3",
+          "width": 0,
+          "height": 0,
+          "fontSize": 0,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": "Gross Earnings",
+          "x": 30.024,
+          "y": 366.912,
+          "fontName": "g_d0_f3",
+          "width": 53.11335999999998,
+          "height": 7.999,
+          "fontSize": 7.999,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": " ",
+          "x": 83.13735999999999,
+          "y": 366.912,
+          "fontName": "g_d0_f3",
+          "width": 60.21464000000002,
+          "height": 0,
+          "fontSize": 0,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": "104.00",
+          "x": 143.352,
+          "y": 366.912,
+          "fontName": "g_d0_f3",
+          "width": 17.997749999999996,
+          "height": 7.999,
+          "fontSize": 7.999,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": " ",
+          "x": 161.34975000000006,
+          "y": 366.912,
+          "fontName": "g_d0_f3",
+          "width": 15.770249999999947,
+          "height": 0,
+          "fontSize": 0,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": "8,020.00",
+          "x": 177.12,
+          "y": 366.912,
+          "fontName": "g_d0_f3",
+          "width": 27.99649999999999,
+          "height": 7.999,
+          "fontSize": 7.999,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": " ",
+          "x": 205.1165000000001,
+          "y": 366.912,
+          "fontName": "g_d0_f3",
+          "width": 59.69949999999989,
+          "height": 0,
+          "fontSize": 0,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": "24,060.00",
+          "x": 264.816,
+          "y": 366.912,
+          "fontName": "g_d0_f3",
+          "width": 27.99649999999999,
+          "height": 7.999,
+          "fontSize": 7.999,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": "",
+          "x": 316.872,
+          "y": 447.912,
+          "fontName": "g_d0_f3",
+          "width": 0,
+          "height": 0,
+          "fontSize": 0,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": "Deductions",
+          "x": 316.872,
+          "y": 447.912,
+          "fontName": "g_d0_f3",
+          "width": 38.21922199999999,
+          "height": 7.999,
+          "fontSize": 7.999,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": " ",
+          "x": 355.0912220000001,
+          "y": 447.912,
+          "fontName": "g_d0_f3",
+          "width": 112.83677799999992,
+          "height": 0,
+          "fontSize": 0,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": "Amount",
+          "x": 467.928,
+          "y": 447.912,
+          "fontName": "g_d0_f3",
+          "width": 27.9965,
+          "height": 7.999,
+          "fontSize": 7.999,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": " ",
+          "x": 495.9245,
+          "y": 447.912,
+          "fontName": "g_d0_f3",
+          "width": 60.77949999999993,
+          "height": 0,
+          "fontSize": 0,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": "YTD",
+          "x": 556.704,
+          "y": 447.912,
+          "fontName": "g_d0_f3",
+          "width": 16.885889,
+          "height": 7.999,
+          "fontSize": 7.999,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": "",
+          "x": 316.872,
+          "y": 438.912,
+          "fontName": "g_d0_f1",
+          "width": 0,
+          "height": 0,
+          "fontSize": 0,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": "DENTAL INS",
+          "x": 316.872,
+          "y": 438.912,
+          "fontName": "g_d0_f1",
+          "width": 46.87414,
+          "height": 7.999,
+          "fontSize": 7.999,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": " ",
+          "x": 363.74614,
+          "y": 438.912,
+          "fontName": "g_d0_f1",
+          "width": 118.22185999999999,
+          "height": 0,
+          "fontSize": 0,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": "110.00",
+          "x": 481.968,
+          "y": 438.912,
+          "fontName": "g_d0_f1",
+          "width": 13.998249999999997,
+          "height": 7.999,
+          "fontSize": 7.999,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": " ",
+          "x": 495.96625000000006,
+          "y": 438.912,
+          "fontName": "g_d0_f1",
+          "width": 63.68974999999989,
+          "height": 0,
+          "fontSize": 0,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": "330.00",
+          "x": 559.656,
+          "y": 438.912,
+          "fontName": "g_d0_f1",
+          "width": 13.998249999999997,
+          "height": 7.999,
+          "fontSize": 7.999,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": "",
+          "x": 316.872,
+          "y": 429.912,
+          "fontName": "g_d0_f1",
+          "width": 0,
+          "height": 0,
+          "fontSize": 0,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": "GROUP TERM LIFE CALCULA",
+          "x": 316.872,
+          "y": 429.912,
+          "fontName": "g_d0_f1",
+          "width": 109.98625000000003,
+          "height": 7.999,
+          "fontSize": 7.999,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": " ",
+          "x": 426.85825,
+          "y": 429.912,
+          "fontName": "g_d0_f1",
+          "width": 51.07774999999998,
+          "height": 0,
+          "fontSize": 0,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": "120.00",
+          "x": 477.936,
+          "y": 429.912,
+          "fontName": "g_d0_f1",
+          "width": 17.997749999999996,
+          "height": 7.999,
+          "fontSize": 7.999,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": " ",
+          "x": 495.93375000000003,
+          "y": 429.912,
+          "fontName": "g_d0_f1",
+          "width": 59.69024999999999,
+          "height": 0,
+          "fontSize": 0,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": "360.00",
+          "x": 555.624,
+          "y": 429.912,
+          "fontName": "g_d0_f1",
+          "width": 17.997749999999996,
+          "height": 7.999,
+          "fontSize": 7.999,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": "",
+          "x": 316.872,
+          "y": 420.912,
+          "fontName": "g_d0_f1",
+          "width": 0,
+          "height": 0,
+          "fontSize": 0,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": "Medical Ins",
+          "x": 316.872,
+          "y": 420.912,
+          "fontName": "g_d0_f1",
+          "width": 37.98725099999999,
+          "height": 7.999,
+          "fontSize": 7.999,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": " ",
+          "x": 354.85925100000003,
+          "y": 420.912,
+          "fontName": "g_d0_f1",
+          "width": 123.07674899999995,
+          "height": 0,
+          "fontSize": 0,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": "130.00",
+          "x": 477.936,
+          "y": 420.912,
+          "fontName": "g_d0_f1",
+          "width": 17.997749999999996,
+          "height": 7.999,
+          "fontSize": 7.999,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": " ",
+          "x": 495.93375000000003,
+          "y": 420.912,
+          "fontName": "g_d0_f1",
+          "width": 59.69024999999999,
+          "height": 0,
+          "fontSize": 0,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": "390.00",
+          "x": 555.624,
+          "y": 420.912,
+          "fontName": "g_d0_f1",
+          "width": 17.997749999999996,
+          "height": 7.999,
+          "fontSize": 7.999,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": "",
+          "x": 316.872,
+          "y": 411.912,
+          "fontName": "g_d0_f1",
+          "width": 0,
+          "height": 0,
+          "fontSize": 0,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": "Vol Employee Life",
+          "x": 316.872,
+          "y": 411.912,
+          "fontName": "g_d0_f1",
+          "width": 61.760279,
+          "height": 7.999,
+          "fontSize": 7.999,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": " ",
+          "x": 378.6322790000001,
+          "y": 411.912,
+          "fontName": "g_d0_f1",
+          "width": 99.30372099999988,
+          "height": 0,
+          "fontSize": 0,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": "140.00",
+          "x": 477.936,
+          "y": 411.912,
+          "fontName": "g_d0_f1",
+          "width": 17.997749999999996,
+          "height": 7.999,
+          "fontSize": 7.999,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": " ",
+          "x": 495.93375000000003,
+          "y": 411.912,
+          "fontName": "g_d0_f1",
+          "width": 59.69024999999999,
+          "height": 0,
+          "fontSize": 0,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": "420.00",
+          "x": 555.624,
+          "y": 411.912,
+          "fontName": "g_d0_f1",
+          "width": 17.997749999999996,
+          "height": 7.999,
+          "fontSize": 7.999,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": "",
+          "x": 316.872,
+          "y": 402.912,
+          "fontName": "g_d0_f1",
+          "width": 0,
+          "height": 0,
+          "fontSize": 0,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": "Vol Life Child",
+          "x": 316.872,
+          "y": 402.912,
+          "fontName": "g_d0_f1",
+          "width": 47.106111000000006,
+          "height": 7.999,
+          "fontSize": 7.999,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": " ",
+          "x": 363.97811100000007,
+          "y": 402.912,
+          "fontName": "g_d0_f1",
+          "width": 117.98988899999995,
+          "height": 0,
+          "fontSize": 0,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": "150.00",
+          "x": 481.968,
+          "y": 402.912,
+          "fontName": "g_d0_f1",
+          "width": 13.998249999999997,
+          "height": 7.999,
+          "fontSize": 7.999,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": " ",
+          "x": 495.96625000000006,
+          "y": 402.912,
+          "fontName": "g_d0_f1",
+          "width": 63.68974999999989,
+          "height": 0,
+          "fontSize": 0,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": "450.00",
+          "x": 559.656,
+          "y": 402.912,
+          "fontName": "g_d0_f1",
+          "width": 13.998249999999997,
+          "height": 7.999,
+          "fontSize": 7.999,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": "",
+          "x": 316.872,
+          "y": 393.912,
+          "fontName": "g_d0_f3",
+          "width": 0,
+          "height": 0,
+          "fontSize": 0,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": "Deductions",
+          "x": 316.872,
+          "y": 393.912,
+          "fontName": "g_d0_f3",
+          "width": 38.21922199999999,
+          "height": 7.999,
+          "fontSize": 7.999,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": " ",
+          "x": 355.0912220000001,
+          "y": 393.912,
+          "fontName": "g_d0_f3",
+          "width": 122.8447779999999,
+          "height": 0,
+          "fontSize": 0,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": "650.00",
+          "x": 477.936,
+          "y": 393.912,
+          "fontName": "g_d0_f3",
+          "width": 17.997749999999996,
+          "height": 7.999,
+          "fontSize": 7.999,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": " ",
+          "x": 495.93375000000003,
+          "y": 393.912,
+          "fontName": "g_d0_f3",
+          "width": 59.69024999999999,
+          "height": 0,
+          "fontSize": 0,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": "1,950.00",
+          "x": 555.624,
+          "y": 393.912,
+          "fontName": "g_d0_f3",
+          "width": 17.997749999999996,
+          "height": 7.999,
+          "fontSize": 7.999,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": "",
+          "x": 317.16,
+          "y": 382.104,
+          "fontName": "g_d0_f3",
+          "width": 0,
+          "height": 0,
+          "fontSize": 0,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": "Direct Deposits",
+          "x": 317.16,
+          "y": 382.104,
+          "fontName": "g_d0_f3",
+          "width": 52.20147399999999,
+          "height": 7.999,
+          "fontSize": 7.999,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": " ",
+          "x": 369.36147400000004,
+          "y": 382.104,
+          "fontName": "g_d0_f3",
+          "width": 98.42252599999995,
+          "height": 0,
+          "fontSize": 0,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": "Type",
+          "x": 467.784,
+          "y": 382.104,
+          "fontName": "g_d0_f3",
+          "width": 17.333833,
+          "height": 7.999,
+          "fontSize": 7.999,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": " ",
+          "x": 485.117833,
+          "y": 382.104,
+          "fontName": "g_d0_f3",
+          "width": 2.322166999999979,
+          "height": 0,
+          "fontSize": 0,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": "Account",
+          "x": 487.44,
+          "y": 382.104,
+          "fontName": "g_d0_f3",
+          "width": 28.436445,
+          "height": 7.999,
+          "fontSize": 7.999,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": " ",
+          "x": 515.8764450000001,
+          "y": 382.104,
+          "fontName": "g_d0_f3",
+          "width": 30.027554999999893,
+          "height": 0,
+          "fontSize": 0,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": "Amount",
+          "x": 545.904,
+          "y": 382.104,
+          "fontName": "g_d0_f3",
+          "width": 27.9965,
+          "height": 7.999,
+          "fontSize": 7.999,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": "",
+          "x": 317.16,
+          "y": 373.104,
+          "fontName": "g_d0_f1",
+          "width": 0,
+          "height": 0,
+          "fontSize": 0,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": "BANK OF AMERICA, N.A.",
+          "x": 317.16,
+          "y": 373.104,
+          "fontName": "g_d0_f1",
+          "width": 93.31633400000003,
+          "height": 7.999,
+          "fontSize": 7.999,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": " ",
+          "x": 410.4763340000001,
+          "y": 373.104,
+          "fontName": "g_d0_f1",
+          "width": 57.30766599999987,
+          "height": 0,
+          "fontSize": 0,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": "C",
+          "x": 467.784,
+          "y": 373.104,
+          "fontName": "g_d0_f1",
+          "width": 5.335332999999999,
+          "height": 7.999,
+          "fontSize": 7.999,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": " ",
+          "x": 473.119333,
+          "y": 373.104,
+          "fontName": "g_d0_f1",
+          "width": 14.320667000000014,
+          "height": 0,
+          "fontSize": 0,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": "***4567",
+          "x": 487.44,
+          "y": 373.104,
+          "fontName": "g_d0_f1",
+          "width": 27.99649999999999,
+          "height": 7.999,
+          "fontSize": 7.999,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": " ",
+          "x": 515.4365,
+          "y": 373.104,
+          "fontName": "g_d0_f1",
+          "width": 30.467499999999973,
+          "height": 0,
+          "fontSize": 0,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": "6,220.00",
+          "x": 545.904,
+          "y": 373.104,
+          "fontName": "g_d0_f1",
+          "width": 27.99649999999999,
+          "height": 7.999,
+          "fontSize": 7.999,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": "",
+          "x": 317.16,
+          "y": 364.104,
+          "fontName": "g_d0_f3",
+          "width": 0,
+          "height": 0,
+          "fontSize": 0,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": "Total Direct Deposits",
+          "x": 317.16,
+          "y": 364.104,
+          "fontName": "g_d0_f3",
+          "width": 72.422946,
+          "height": 7.999,
+          "fontSize": 7.999,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": " ",
+          "x": 389.58294600000005,
+          "y": 364.104,
+          "fontName": "g_d0_f3",
+          "width": 156.32105399999995,
+          "height": 0,
+          "fontSize": 0,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": "6,220.00",
+          "x": 545.904,
+          "y": 364.104,
+          "fontName": "g_d0_f3",
+          "width": 27.99649999999999,
+          "height": 7.999,
+          "fontSize": 7.999,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": "",
+          "x": 317.088,
+          "y": 342.072,
+          "fontName": "g_d0_f3",
+          "width": 0,
+          "height": 0,
+          "fontSize": 0,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": "Time Off",
+          "x": 317.088,
+          "y": 342.072,
+          "fontName": "g_d0_f3",
+          "width": 31.324084000000006,
+          "height": 7.999,
+          "fontSize": 7.999,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": "",
+          "x": 360.072,
+          "y": 350.928,
+          "fontName": "g_d0_f3",
+          "width": 0,
+          "height": 0,
+          "fontSize": 0,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": "Available",
+          "x": 360.072,
+          "y": 350.928,
+          "fontName": "g_d0_f3",
+          "width": 32.443943999999995,
+          "height": 7.999,
+          "fontSize": 7.999,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": "to Use",
+          "x": 371.448,
+          "y": 342.072,
+          "fontName": "g_d0_f3",
+          "width": 21.101362,
+          "height": 7.999,
+          "fontSize": 7.999,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": "",
+          "x": 395.064,
+          "y": 350.928,
+          "fontName": "g_d0_f3",
+          "width": 0,
+          "height": 0,
+          "fontSize": 0,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": "Plan Year",
+          "x": 395.064,
+          "y": 350.928,
+          "fontName": "g_d0_f3",
+          "width": 34.435695,
+          "height": 7.999,
+          "fontSize": 7.999,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": "Used",
+          "x": 414.576,
+          "y": 342.072,
+          "fontName": "g_d0_f3",
+          "width": 16.885889,
+          "height": 7.999,
+          "fontSize": 7.999,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": "",
+          "x": 317.088,
+          "y": 333.216,
+          "fontName": "g_d0_f1",
+          "width": 0,
+          "height": 0,
+          "fontSize": 0,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": "COVID",
+          "x": 317.088,
+          "y": 333.216,
+          "fontName": "g_d0_f1",
+          "width": 25.324834,
+          "height": 7.999,
+          "fontSize": 7.999,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": "Time Off",
+          "x": 317.088,
+          "y": 324.36,
+          "fontName": "g_d0_f1",
+          "width": 29.988251000000005,
+          "height": 7.999,
+          "fontSize": 7.999,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": "",
+          "x": 374.544,
+          "y": 333.216,
+          "fontName": "g_d0_f1",
+          "width": 0,
+          "height": 0,
+          "fontSize": 0,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": "80.00",
+          "x": 374.544,
+          "y": 333.216,
+          "fontName": "g_d0_f1",
+          "width": 17.997749999999996,
+          "height": 7.999,
+          "fontSize": 7.999,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": " ",
+          "x": 392.54175000000004,
+          "y": 333.216,
+          "fontName": "g_d0_f1",
+          "width": 24.986249999999984,
+          "height": 0,
+          "fontSize": 0,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": "0.00",
+          "x": 417.528,
+          "y": 333.216,
+          "fontName": "g_d0_f1",
+          "width": 13.998249999999997,
+          "height": 7.999,
+          "fontSize": 7.999,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": "",
+          "x": 317.088,
+          "y": 324.216,
+          "fontName": "g_d0_f1",
+          "width": 0,
+          "height": 0,
+          "fontSize": 0,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": "Floating",
+          "x": 317.088,
+          "y": 324.216,
+          "fontName": "g_d0_f1",
+          "width": 26.668665999999995,
+          "height": 7.999,
+          "fontSize": 7.999,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": "Holiday Po",
+          "x": 317.088,
+          "y": 315.36,
+          "fontName": "g_d0_f1",
+          "width": 36.219471999999996,
+          "height": 7.999,
+          "fontSize": 7.999,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": "",
+          "x": 378.576,
+          "y": 324.216,
+          "fontName": "g_d0_f1",
+          "width": 0,
+          "height": 0,
+          "fontSize": 0,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": "8.00",
+          "x": 378.576,
+          "y": 324.216,
+          "fontName": "g_d0_f1",
+          "width": 13.998249999999997,
+          "height": 7.999,
+          "fontSize": 7.999,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": " ",
+          "x": 392.57425000000006,
+          "y": 324.216,
+          "fontName": "g_d0_f1",
+          "width": 24.953749999999957,
+          "height": 0,
+          "fontSize": 0,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": "0.00",
+          "x": 417.528,
+          "y": 324.216,
+          "fontName": "g_d0_f1",
+          "width": 13.998249999999997,
+          "height": 7.999,
+          "fontSize": 7.999,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": "",
+          "x": 317.088,
+          "y": 315.216,
+          "fontName": "g_d0_f1",
+          "width": 0,
+          "height": 0,
+          "fontSize": 0,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": "Sick",
+          "x": 317.088,
+          "y": 315.216,
+          "fontName": "g_d0_f1",
+          "width": 14.222221999999999,
+          "height": 7.999,
+          "fontSize": 7.999,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": " ",
+          "x": 331.31022200000007,
+          "y": 315.216,
+          "fontName": "g_d0_f1",
+          "width": 39.20177799999993,
+          "height": 0,
+          "fontSize": 0,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": "120.00",
+          "x": 370.512,
+          "y": 315.216,
+          "fontName": "g_d0_f1",
+          "width": 21.997249999999994,
+          "height": 7.999,
+          "fontSize": 7.999,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": " ",
+          "x": 392.50925000000007,
+          "y": 315.216,
+          "fontName": "g_d0_f1",
+          "width": 16.954749999999933,
+          "height": 0,
+          "fontSize": 0,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": "120.00",
+          "x": 409.464,
+          "y": 315.216,
+          "fontName": "g_d0_f1",
+          "width": 21.997249999999994,
+          "height": 7.999,
+          "fontSize": 7.999,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": "",
+          "x": 317.088,
+          "y": 306.216,
+          "fontName": "g_d0_f1",
+          "width": 0,
+          "height": 0,
+          "fontSize": 0,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": "US",
+          "x": 317.088,
+          "y": 306.216,
+          "fontName": "g_d0_f1",
+          "width": 10.222722,
+          "height": 7.999,
+          "fontSize": 7.999,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": "Exempt Ti",
+          "x": 317.088,
+          "y": 297.36,
+          "fontName": "g_d0_f1",
+          "width": 33.99575,
+          "height": 7.999,
+          "fontSize": 7.999,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": "",
+          "x": 378.576,
+          "y": 306.216,
+          "fontName": "g_d0_f1",
+          "width": 0,
+          "height": 0,
+          "fontSize": 0,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": "0.00",
+          "x": 378.576,
+          "y": 306.216,
+          "fontName": "g_d0_f1",
+          "width": 13.998249999999997,
+          "height": 7.999,
+          "fontSize": 7.999,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": " ",
+          "x": 392.57425000000006,
+          "y": 306.216,
+          "fontName": "g_d0_f1",
+          "width": 24.953749999999957,
+          "height": 0,
+          "fontSize": 0,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": "0.00",
+          "x": 417.528,
+          "y": 306.216,
+          "fontName": "g_d0_f1",
+          "width": 13.998249999999997,
+          "height": 7.999,
+          "fontSize": 7.999,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": "",
+          "x": 317.088,
+          "y": 297.216,
+          "fontName": "g_d0_f1",
+          "width": 0,
+          "height": 0,
+          "fontSize": 0,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": "Other",
+          "x": 317.088,
+          "y": 297.216,
+          "fontName": "g_d0_f1",
+          "width": 18.213722999999998,
+          "height": 7.999,
+          "fontSize": 7.999,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": " ",
+          "x": 335.30172300000004,
+          "y": 297.216,
+          "fontName": "g_d0_f1",
+          "width": 39.242276999999945,
+          "height": 0,
+          "fontSize": 0,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": "24.00",
+          "x": 374.544,
+          "y": 297.216,
+          "fontName": "g_d0_f1",
+          "width": 17.997749999999996,
+          "height": 7.999,
+          "fontSize": 7.999,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": " ",
+          "x": 392.54175000000004,
+          "y": 297.216,
+          "fontName": "g_d0_f1",
+          "width": 24.986249999999984,
+          "height": 0,
+          "fontSize": 0,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": "0.00",
+          "x": 417.528,
+          "y": 297.216,
+          "fontName": "g_d0_f1",
+          "width": 13.998249999999997,
+          "height": 7.999,
+          "fontSize": 7.999,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": "",
+          "x": 29.952,
+          "y": 26.568,
+          "fontName": "g_d0_f1",
+          "width": 0,
+          "height": 0,
+          "fontSize": 0,
+          "styleFamily": "serif",
+          "isBold": false
+        },
+        {
+          "str": "NoName Inc. | 123 Main Street PO BOX 123321 Peoria, IL 55555 | (555) 555-5555 | FEIN: 66-6666666 | CA: 777-7777-7",
+          "x": 29.952,
+          "y": 26.568,
+          "fontName": "g_d0_f1",
+          "width": 438.99311900000043,
+          "height": 7.999,
+          "fontSize": 7.999,
+          "styleFamily": "serif",
+          "isBold": false
+        }
+      ],
+      "horizontalRules": [
+        {
+          "y": 731.232,
+          "x1": 382.68,
+          "x2": 518.4
+        },
+        {
+          "y": 719.28,
+          "x1": 382.68,
+          "x2": 563.184
+        },
+        {
+          "y": 687.6,
+          "x1": 322.848,
+          "x2": 379.008
+        },
+        {
+          "y": 687.6,
+          "x1": 379.008,
+          "x2": 464.904
+        },
+        {
+          "y": 687.6,
+          "x1": 464.904,
+          "x2": 559.44
+        },
+        {
+          "y": 674.784,
+          "x1": 379.008,
+          "x2": 464.904
+        },
+        {
+          "y": 674.784,
+          "x1": 464.904,
+          "x2": 554.184
+        },
+        {
+          "y": 653.904,
+          "x1": 322.848,
+          "x2": 557.568
+        },
+        {
+          "y": 645.84,
+          "x1": 80.712,
+          "x2": 267.768
+        },
+        {
+          "y": 512.928,
+          "x1": 29.952,
+          "x2": 489.024
+        },
+        {
+          "y": 500.76,
+          "x1": 30.024,
+          "x2": 115.344
+        },
+        {
+          "y": 500.76,
+          "x1": 155.952,
+          "x2": 253.224
+        },
+        {
+          "y": 500.76,
+          "x1": 293.4,
+          "x2": 353.16
+        },
+        {
+          "y": 500.76,
+          "x1": 442.368,
+          "x2": 553.608
+        },
+        {
+          "y": 492.12,
+          "x1": 442.368,
+          "x2": 545.616
+        },
+        {
+          "y": 491.688,
+          "x1": 30.024,
+          "x2": 85.608
+        },
+        {
+          "y": 491.688,
+          "x1": 85.608,
+          "x2": 155.952
+        },
+        {
+          "y": 491.688,
+          "x1": 155.952,
+          "x2": 254.232
+        },
+        {
+          "y": 491.688,
+          "x1": 293.4,
+          "x2": 353.16
+        },
+        {
+          "y": 483.48,
+          "x1": 442.368,
+          "x2": 559.656
+        },
+        {
+          "y": 482.616,
+          "x1": 30.024,
+          "x2": 111.384
+        },
+        {
+          "y": 482.616,
+          "x1": 155.952,
+          "x2": 270.144
+        },
+        {
+          "y": 482.616,
+          "x1": 293.4,
+          "x2": 353.16
+        },
+        {
+          "y": 447.912,
+          "x1": 30.024,
+          "x2": 89.568
+        },
+        {
+          "y": 447.912,
+          "x1": 89.568,
+          "x2": 140.04
+        },
+        {
+          "y": 447.912,
+          "x1": 177.12,
+          "x2": 275.904
+        },
+        {
+          "y": 447.912,
+          "x1": 316.872,
+          "x2": 467.928
+        },
+        {
+          "y": 447.912,
+          "x1": 467.928,
+          "x2": 556.704
+        },
+        {
+          "y": 438.912,
+          "x1": 30.024,
+          "x2": 147.384
+        },
+        {
+          "y": 438.912,
+          "x1": 187.128,
+          "x2": 274.824
+        },
+        {
+          "y": 438.912,
+          "x1": 316.872,
+          "x2": 481.968
+        },
+        {
+          "y": 438.912,
+          "x1": 481.968,
+          "x2": 559.656
+        },
+        {
+          "y": 429.912,
+          "x1": 30.024,
+          "x2": 147.384
+        },
+        {
+          "y": 429.912,
+          "x1": 191.16,
+          "x2": 278.856
+        },
+        {
+          "y": 429.912,
+          "x1": 316.872,
+          "x2": 477.936
+        },
+        {
+          "y": 429.912,
+          "x1": 477.936,
+          "x2": 555.624
+        },
+        {
+          "y": 420.912,
+          "x1": 30.024,
+          "x2": 147.384
+        },
+        {
+          "y": 420.912,
+          "x1": 183.096,
+          "x2": 270.792
+        },
+        {
+          "y": 420.912,
+          "x1": 316.872,
+          "x2": 477.936
+        },
+        {
+          "y": 420.912,
+          "x1": 477.936,
+          "x2": 555.624
+        },
+        {
+          "y": 411.912,
+          "x1": 30.024,
+          "x2": 147.384
+        },
+        {
+          "y": 411.912,
+          "x1": 191.16,
+          "x2": 278.856
+        },
+        {
+          "y": 411.912,
+          "x1": 316.872,
+          "x2": 477.936
+        },
+        {
+          "y": 411.912,
+          "x1": 477.936,
+          "x2": 555.624
+        },
+        {
+          "y": 402.912,
+          "x1": 30.024,
+          "x2": 147.384
+        },
+        {
+          "y": 402.912,
+          "x1": 191.16,
+          "x2": 278.856
+        },
+        {
+          "y": 402.912,
+          "x1": 316.872,
+          "x2": 481.968
+        },
+        {
+          "y": 402.912,
+          "x1": 481.968,
+          "x2": 559.656
+        },
+        {
+          "y": 393.912,
+          "x1": 30.024,
+          "x2": 147.384
+        },
+        {
+          "y": 393.912,
+          "x1": 187.128,
+          "x2": 274.824
+        },
+        {
+          "y": 393.912,
+          "x1": 316.872,
+          "x2": 477.936
+        },
+        {
+          "y": 393.912,
+          "x1": 477.936,
+          "x2": 555.624
+        },
+        {
+          "y": 384.912,
+          "x1": 79.56,
+          "x2": 143.352
+        },
+        {
+          "y": 384.912,
+          "x1": 177.12,
+          "x2": 264.816
+        },
+        {
+          "y": 382.104,
+          "x1": 317.16,
+          "x2": 467.784
+        },
+        {
+          "y": 382.104,
+          "x1": 487.44,
+          "x2": 545.904
+        },
+        {
+          "y": 375.912,
+          "x1": 30.024,
+          "x2": 143.352
+        },
+        {
+          "y": 375.912,
+          "x1": 177.12,
+          "x2": 264.816
+        },
+        {
+          "y": 373.104,
+          "x1": 317.16,
+          "x2": 467.784
+        },
+        {
+          "y": 373.104,
+          "x1": 487.44,
+          "x2": 545.904
+        },
+        {
+          "y": 366.912,
+          "x1": 30.024,
+          "x2": 143.352
+        },
+        {
+          "y": 366.912,
+          "x1": 177.12,
+          "x2": 264.816
+        },
+        {
+          "y": 364.104,
+          "x1": 317.16,
+          "x2": 545.904
+        },
+        {
+          "y": 349.92,
+          "x1": 30.024,
+          "x2": 216.504
+        },
+        {
+          "y": 349.92,
+          "x1": 216.504,
+          "x2": 275.832
+        },
+        {
+          "y": 340.92,
+          "x1": 30.024,
+          "x2": 222.48
+        },
+        {
+          "y": 331.92,
+          "x1": 30.024,
+          "x2": 226.512
+        },
+        {
+          "y": 322.92,
+          "x1": 30.024,
+          "x2": 216.504
+        },
+        {
+          "y": 315.216,
+          "x1": 317.088,
+          "x2": 370.512
+        },
+        {
+          "y": 313.92,
+          "x1": 30.024,
+          "x2": 222.48
+        },
+        {
+          "y": 304.92,
+          "x1": 30.024,
+          "x2": 222.48
+        },
+        {
+          "y": 297.216,
+          "x1": 317.088,
+          "x2": 374.544
+        },
+        {
+          "y": 296.064,
+          "x1": 29.952,
+          "x2": 216.504
+        }
+      ],
+      "styles": {
+        "g_d0_f1": {
+          "fontFamily": "serif",
+          "ascent": 0.683,
+          "descent": -0.217,
+          "vertical": false
+        },
+        "g_d0_f2": {
+          "fontFamily": "sans-serif",
+          "ascent": 0.718,
+          "descent": -0.207,
+          "vertical": false
+        },
+        "g_d0_f3": {
+          "fontFamily": "serif",
+          "ascent": 0.683,
+          "descent": -0.217,
+          "vertical": false
+        },
+        "g_d0_f4": {
+          "fontFamily": "sans-serif",
+          "ascent": 0.718,
+          "descent": -0.207,
+          "vertical": false
+        }
+      }
+    }
+  ]
+}

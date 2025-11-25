@@ -30,19 +30,19 @@ A TypeScript CLI tool for parsing PDF paystubs from a specific employer and extr
 ## Architecture & Structure
 
 ### Current State
-- **Single-file implementation**: `src/index.ts` currently contains only a placeholder
-- **Planned modular structure** (from `SPEC.md`):
-  - `parser/`: PDF extraction and text parsing logic
-  - `types/`: TypeScript interfaces for paystub data
-  - `output/`: JSON/CSV formatters
-  - `utils/`: File operations and logging
+- **`src/index.ts`**: Main CLI entry point with commander setup, PII scrubbing, and output handling
+- **`src/parser.ts`**: PDF extraction and text parsing logic using `pdf-parse`
+- **`src/extractor.ts`**: Regex-based data extraction using rules from `regex.rules.json`
+- **`src/excelTableDetection.ts`**: Reusable Excel table detection utilities for PII scrubbing
+- **`src/regex.rules.json`**: Field extraction patterns and rules
+- **`src/output/`**: Output formatters (CSV, Excel)
 
-### Data Flow (Planned)
+### Data Flow
 1. CLI accepts directory + optional file/pattern filters
-2. PDF text extraction → structured text
-3. Regex-based or position-index parsing → typed data structures
+2. PDF text extraction → structured text (`parser.ts`)
+3. Regex-based parsing → typed data structures (`extractor.ts`)
 4. Validation of extracted fields
-5. Output as JSON (default) or CSV
+5. Output as JSON, CSV, or Excel
 
 ## Key Domain Knowledge
 
@@ -127,9 +127,12 @@ Extract these fields (from `REQUIREMENTS.md`):
 ## Project Conventions
 
 ### File Organization
-- Place type definitions in `src/types/` (not yet created)
-- Separate concerns: PDF extraction, data parsing, validation, output formatting
-- Use utilities in `src/utils/` for cross-cutting concerns
+- **`src/index.ts`**: CLI entry point, orchestration, PII scrubbing logic
+- **`src/parser.ts`**: PDF parsing and table extraction
+- **`src/extractor.ts`**: Regex-based field extraction
+- **`src/excelTableDetection.ts`**: Excel table/column detection for PII scrubbing
+- **`src/output/`**: Output formatters (csv.ts, excel.ts, field_mappings.json)
+- **`fixtures/`**: Test fixture JSON/TXT files (PII-scrubbed)
 
 ### Error Handling Pattern (from SPEC.md)
 ```typescript
@@ -166,14 +169,16 @@ class PaystubParseError extends Error {
 
 ## Critical Context for AI Agents
 
-1. **The project is specification-rich but implementation-empty**: `REQUIREMENTS.md` and `SPEC.md` are comprehensive; `src/index.ts` is a stub. Start by reviewing specs before implementation.
+1. **Core implementation exists**: `src/index.ts`, `src/parser.ts`, `src/extractor.ts` contain working code. Review actual implementation, not just specs.
 
 2. **Real data exists**: Use `data/paystubs/` for testing. Always test with actual files, especially edge cases (BONUS, summary, adjustment files).
 
-3. **Dual parsing modes planned**: The spec mentions both regex-based and position-index parsing. The launch config references `--pay-data-regex-parsing-rules` suggesting regex is the primary approach.
+3. **Regex-based parsing**: The `--pay-data-regex-parsing-rules` option loads rules from `src/regex.rules.json`.
 
 4. **File filtering is non-trivial**: Summary files should typically be excluded. The regex pattern `^(?!.*summary).*\.pdf$` with flags `im` is the standard filter.
 
 5. **Performance targets**: Parse single paystub in <2 seconds; handle 100+ batch efficiently (from REQUIREMENTS.md).
 
 6. **Type safety is paramount**: Project uses strict TypeScript. All monetary values, dates, and fields must be properly typed and validated.
+
+7. **PII Scrubbing**: Test fixtures use `--test:fixtures:scrub_pii` mode with Excel mapping files. The `excelTableDetection.ts` module provides reusable table detection for this.

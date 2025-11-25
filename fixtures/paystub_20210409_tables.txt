@@ -1,0 +1,51 @@
+John Doe
+Earnings Statement
+==================
+Employee ID | 500
+Fed Taxable Income | 2,500.00
+Check Date | March 21, 2025
+Voucher Number | 123
+Location | HQ1
+Fed Filing Status | S+ $120
+Period Beginning | March 1, 2025
+Net Pay | 1,350.00
+Salary | $2,500.00
+State Filing Status | S-0
+Period Ending | March 14, 2025
+Total Hours Worked | 0.00
+------------------
+
+Earnings | Rate | Hours | Amount | YTD
+======================================
+Bonus |  | 0.00 | 2,500.00 | 7,500.00
+ER Cost of |  |  |  | 500.00
+ER Cost of |  |  |  | 3,750.00
+Holiday Me |  |  |  | 15,000.00
+PTO Memo |  |  |  | 22,500.00
+Regular |  |  |  | 225,000.00
+WFH Stipe |  |  |  | 510.00
+--------------------------------------
+Gross Earnings |  | 0.00 | 2,500.00 | 274,760.00
+
+Deductions | Amount | YTD
+=========================
+Dental Ins |  | 110.00
+Life Ins |  | 120.00
+Long Term Disability |  | 130.00
+Medical Ins |  | 140.00
+Short Term Disability |  | 150.00
+Vision |  | 160.00
+-------------------------
+Total Deductions |  | 580.00
+
+Direct Deposits | Type | Account | Amount
+=========================================
+BANK OF AMERICA, N.A. | C | ***4567 | 1,350.00
+-----------------------------------------
+Total Direct Deposits |  |  | 1,350.00
+
+Time Off | Available to Use | Plan Year Used
+============================================
+Impact | 20.00 | 20.00
+PTO | 0.00 | 0.00
+--------------------------------------------

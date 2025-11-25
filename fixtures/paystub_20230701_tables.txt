@@ -1,0 +1,60 @@
+Earnings Statement
+==================
+Employee ID | 500
+Fed Taxable Income | 0.00
+Check Date | March 21, 2025
+Voucher Number | 123
+Location | HQ1
+Fed Filing Status | S+ $120
+Period Beginning | March 1, 2025
+Net Pay | 0.00
+Salary | $8,000.00
+State Filing Status | S-0
+Period Ending | March 14, 2025
+Total Hours Worked | 0.00
+------------------
+
+Earnings | Rate | Hours | Amount | YTD
+======================================
+ER Cost of |  | 0.00 | 510.00 | 1,530.00
+ER Cost of |  | 0.00 | 520.00 | 1,560.00
+ER Cost of |  |  |  | 1,620.00
+ER Cost of |  | 0.00 | 530.00 | 1,590.00
+ER Cost of |  | 0.00 | 540.00 | 1,620.00
+GROUP TE |  |  |  | 810.00
+Holiday Me |  |  |  | 3,240.00
+PTO Memo |  |  |  | 1,620.00
+Regular |  |  |  | 6,480.00
+--------------------------------------
+Total Earnings |  | 0.00 | 0.00 | 20,070.00
+
+Deductions | Amount | YTD
+=========================
+GROUP TERM LIFE CALCULA |  | 110.00
+Vol Employee Life |  | 120.00
+-------------------------
+Total Deductions |  | 230.00
+
+Direct Deposits | Type | Account | Amount
+=========================================
+No Direct Deposits |  |  | 
+-----------------------------------------
+
+Taxes | Amount | YTD
+====================
+CA | 0.00 | 210.00
+CASDI-E | 0.00 | 220.00
+FITW | 0.00 | 230.00
+MED | 0.00 | 240.00
+SS | 0.00 | 250.00
+--------------------
+Total Taxes | 0.00 | 1,150.00
+
+Time Off | Available to Use | Plan Year Used
+============================================
+COVID | 80.00 | 0.00
+Floating | 8.00 | 0.00
+Sick | 120.00 | 120.00
+US | -16.00 | 16.00
+Other | 24.00 | 0.00
+--------------------------------------------
